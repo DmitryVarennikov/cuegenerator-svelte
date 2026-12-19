@@ -12,11 +12,16 @@ export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
  * After that the SDK keeps a fresh token in memory by itself: with `isTokenAutoRefreshEnabled` (and the app's
  * `automaticDataCollectionEnabled`, true by default) `initializeAppCheck` registers an internal token listener, which
  * starts the SDK's refresher. It exchanges a new token at about issue time + 50% of the TTL + 5 min (at the latest
- * 5 min before expiry), in hidden tabs too, and pauses while offline. So later calls, saves included, get the token at
- * once. 1.5 s covers a slow first token without holding a request back noticeably; the server only monitors App Check,
- * so a request without the token loses nothing.
+ * 5 min before expiry), in hidden tabs too, and pauses while offline. So later calls, saves included, normally get the
+ * token at once and never wait.
+ *
+ * The wait matters on a cold path only (the first token not yet exchanged, or after OS sleep or offline), and there
+ * the POST of a save waits too: a tab closed in that window loses the save. So it is short, the same for every call.
+ * On a cold page load the counter read gives up after 500 ms and goes without the header; the attempt keeps running in
+ * the background, and later saves get its token at once. The server only monitors App Check: a request logged
+ * `missing` loses nothing.
  */
-export const APP_CHECK_TOKEN_TIMEOUT_MS = 1500;
+export const APP_CHECK_TOKEN_TIMEOUT_MS = 500;
 
 /**
  * Starts App Check (reCAPTCHA Enterprise) on the Firebase app, or gives undefined without a Firebase app, without a

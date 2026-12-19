@@ -212,8 +212,8 @@ describe('ApiService', () => {
 
 describe('ApiService with App Check', () => {
   const appCheck = { app: { name: '[DEFAULT]' } } as AppCheck;
-  /** A service whose App Check token comes from the mocked SDK through the real getter (1.5 s timeout). */
-  const apiWithAppCheck = (check: AppCheck | undefined) => new ApiService('', createAppCheckTokenGetter(check, 1500));
+  /** A service whose App Check token comes from the mocked SDK through the real getter (default 500 ms timeout). */
+  const apiWithAppCheck = (check: AppCheck | undefined) => new ApiService('', createAppCheckTokenGetter(check));
   /** The X-Firebase-AppCheck header of each fetch, by URL ("-" when absent). */
   const appCheckHeaders = () =>
     vi
@@ -280,14 +280,14 @@ describe('ApiService with App Check', () => {
     expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -']);
   });
 
-  it('sends the request without the header, after 1.5 s, when no token comes', async () => {
+  it('sends the request without the header, after 500 ms, when no token comes', async () => {
     vi.useFakeTimers();
     vi.mocked(getToken).mockImplementation(() => new Promise(() => undefined));
     stubApi([ok({ counter: 43 }), ok({ counter: 44 })]);
     const api = apiWithAppCheck(appCheck);
 
     const saved = api.postCounter(payload);
-    await vi.advanceTimersByTimeAsync(1499);
+    await vi.advanceTimersByTimeAsync(499);
     expect(appCheckHeaders()).toEqual(['/api -']);
     await vi.advanceTimersByTimeAsync(1);
     expect(await saved).toBe(43);

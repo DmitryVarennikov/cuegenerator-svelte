@@ -66,8 +66,8 @@ describe('createAppCheckTokenGetter', () => {
     vi.useRealTimers();
   });
 
-  it('waits 1.5 s at most by default', () => {
-    expect(APP_CHECK_TOKEN_TIMEOUT_MS).toBe(1500);
+  it('waits 500 ms at most by default', () => {
+    expect(APP_CHECK_TOKEN_TIMEOUT_MS).toBe(500);
   });
 
   it("gives the SDK's token, asking for its cached one (no forced refresh)", async () => {
@@ -104,11 +104,11 @@ describe('createAppCheckTokenGetter', () => {
     expect(getToken).not.toHaveBeenCalled();
   });
 
-  it('gives no token once the timeout has passed', async () => {
+  it('gives no token once the default timeout (500 ms) has passed', async () => {
     vi.mocked(getToken).mockImplementation(never);
-    const token = createAppCheckTokenGetter(appCheck, 1500)();
+    const token = createAppCheckTokenGetter(appCheck)();
 
-    await vi.advanceTimersByTimeAsync(1499);
+    await vi.advanceTimersByTimeAsync(499);
     let settled = false;
     void token.then(() => (settled = true));
     await Promise.resolve();
@@ -120,21 +120,21 @@ describe('createAppCheckTokenGetter', () => {
 
   it('a token that comes within the timeout is used', async () => {
     vi.mocked(getToken).mockImplementation(
-      () => new Promise(resolve => setTimeout(() => resolve({ token: 'slow-token' }), 1000))
+      () => new Promise(resolve => setTimeout(() => resolve({ token: 'slow-token' }), 400))
     );
-    const token = createAppCheckTokenGetter(appCheck, 1500)();
+    const token = createAppCheckTokenGetter(appCheck)();
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(400);
     expect(await token).toBe('slow-token');
   });
 
   it('after a timeout, does not wait again while that attempt is still pending; waits again once it settles', async () => {
     let settle: (result: { token: string }) => void = () => undefined;
     vi.mocked(getToken).mockImplementationOnce(() => new Promise(resolve => (settle = resolve)));
-    const tokenGetter = createAppCheckTokenGetter(appCheck, 1500);
+    const tokenGetter = createAppCheckTokenGetter(appCheck);
 
     const first = tokenGetter();
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(APP_CHECK_TOKEN_TIMEOUT_MS);
     expect(await first).toBeUndefined();
 
     // the stuck attempt is still pending: no wait, no new getToken
