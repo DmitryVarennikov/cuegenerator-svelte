@@ -4,6 +4,9 @@
   import { makeCueFileName } from '../utils';
   import { createEventDispatcher } from 'svelte';
   import { apiService, analyticService } from '../services';
+  import { getClientId } from '../client-id';
+  import { appVersion } from '../build-info';
+  import { buildCounterPayload, isResave } from '../save';
 </script>
 
 <script lang="ts">
@@ -35,10 +38,13 @@
   const onSaveCueToFileClick = async () => {
     saveCueAsFile(cue, fileName);
     if (cueState) {
-      cueHistoryStore.set(cueState);
       analyticService.logCueFileSaved();
+      // an identical re-save is downloaded again, but neither counted nor stored
+      if (isResave(cueState, prevCueState)) return;
 
-      const counter = await apiService.postCounter({ ...cueState.input, ...cueState.output });
+      cueHistoryStore.set(cueState);
+      const payload = buildCounterPayload(cueState, { clientId: getClientId(), appVersion });
+      const counter = await apiService.postCounter(payload);
       if (counter) apiCueCounterStore.set(counter);
     }
   };

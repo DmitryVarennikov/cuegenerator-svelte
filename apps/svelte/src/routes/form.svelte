@@ -1,6 +1,8 @@
 <script context="module" lang="ts">
   import { cueGeneratorFactory } from '@cuegenerator-v2/core';
   import { cueStore } from '../stores';
+  import type { CueDiagnostics } from '../types';
+  import TimingWarning from './timing-warning.svelte';
 
   const cueGenerator = cueGeneratorFactory();
   const fileTypes = ['MP3', 'AAC', 'AIFF', 'ALAC', 'BINARY', 'FLAC', 'MOTOROLA', 'WAVE'];
@@ -14,6 +16,8 @@
   export let trackList = '';
   export let regionsList = '';
   let cue = '';
+  // TODO(part 2): set from `cueGenerator.createWithDiagnostics(...)` and keep in `cueStore`
+  let diagnostics: CueDiagnostics | undefined = undefined;
 
   $: {
     cue = cueGenerator.create({ performer, title, fileName, fileType, trackList, regionsList });
@@ -44,7 +48,11 @@
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help" tabindex="-1">Help</a></sup></label>
     <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList} />
   </section>
-  <section class="panel">
+  <section class="panel panel-right">
+    <TimingWarning
+      timingWarning={diagnostics?.timingWarning ?? 'none'}
+      durationsConverted={diagnostics?.durationsConverted ?? false}
+    />
     <textarea id="cue" readonly value={cue} />
   </section>
 </div>
@@ -63,6 +71,9 @@
   .panel-left {
     grid-template-columns: 100px 1fr;
     grid-template-rows: repeat(4, auto) 1fr auto;
+  }
+  .panel-right {
+    grid-template-rows: auto 1fr;
   }
   input,
   select,

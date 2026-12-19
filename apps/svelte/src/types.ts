@@ -1,3 +1,12 @@
+// TODO(part 2): replace these placeholders with `CueDiagnostics` / `TimingWarning` from `@cuegenerator-v2/core`
+export type TimingWarning = 'none' | 'missing' | 'partial' | 'backwards';
+export type TimingsSource = 'tracklist' | 'timingsBox' | 'none';
+export type CueDiagnostics = {
+  timingWarning: TimingWarning;
+  durationsConverted: boolean;
+  timingsSource: TimingsSource;
+};
+
 export type CueInputState = {
   performer: string;
   title: string;
@@ -6,7 +15,7 @@ export type CueInputState = {
   trackList: string;
   regionsList: string;
 };
-export type CueOutputState = { cue: string };
+export type CueOutputState = { cue: string; diagnostics?: CueDiagnostics };
 export type CueState = { input: CueInputState; output: CueOutputState };
 
 export type ApiResponse = {
@@ -16,6 +25,14 @@ export type ApiResponse = {
 };
 export type ApiRequest = {
   postCounter: {
-    payload: { performer: string; title: string; fileName: string; cue: string };
+    payload: {
+      performer: string;
+      title: string;
+      fileName: string;
+      cue: string;
+      clientId?: string;
+      appVersion?: string;
+      diagnostics?: CueDiagnostics;
+    };
   };
 };

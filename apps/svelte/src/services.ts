@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import { initializeAnalytics, logEvent } from 'firebase/analytics';
-import type { ApiRequest, ApiResponse } from './types';
+import type { ApiRequest, ApiResponse, TimingWarning } from './types';
 import { firebaseConfig } from './config';
 
 class ApiService {
@@ -42,7 +42,8 @@ class ApiService {
 
 export enum AnalyticsEvent {
   CUE_FILE_SAVED = 'cue_file_saved',
-  PREV_CUE_LOADED = 'prev_cue_loaded'
+  PREV_CUE_LOADED = 'prev_cue_loaded',
+  TIMING_WARNING_SHOWN = 'timing_warning_shown'
 }
 
 class AnalyticService {
@@ -55,14 +56,17 @@ class AnalyticService {
   }
 
   private static areOptions = (options: {}) => !Object.values(options).every(v => !v);
-  private logEvent(event: AnalyticsEvent) {
-    if (this.analytics) logEvent<AnalyticsEvent>(this.analytics, event);
+  private logEvent(event: AnalyticsEvent, params?: Record<string, string>) {
+    if (this.analytics) logEvent<AnalyticsEvent>(this.analytics, event, params);
   }
   logCueFileSaved() {
     this.logEvent(AnalyticsEvent.CUE_FILE_SAVED);
   }
   logPrevCueLoaded() {
     this.logEvent(AnalyticsEvent.PREV_CUE_LOADED);
+  }
+  logTimingWarningShown(warning: Exclude<TimingWarning, 'none'>) {
+    this.logEvent(AnalyticsEvent.TIMING_WARNING_SHOWN, { warning_type: warning });
   }
 }
 
