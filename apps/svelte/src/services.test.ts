@@ -244,12 +244,16 @@ describe('ApiService with App Check', () => {
     expect(getToken).toHaveBeenCalledWith(appCheck, false);
   });
 
-  it('sends the App Check token on the retry after a 401 too, with the same body', async () => {
-    vi.mocked(getToken).mockResolvedValue({ token: 'app-check-token' });
+  it('on a 401, retries with the same App Check token and body, asking App Check once', async () => {
+    // a second getToken would give another token: the retry must not ask again
+    vi.mocked(getToken)
+      .mockResolvedValueOnce({ token: 'app-check-token' })
+      .mockResolvedValueOnce({ token: 'another-app-check-token' });
     const calls = stubApi([unauthorized, ok({ counter: 43 })]);
 
     expect(await apiWithAppCheck(appCheck).postCounter(payload)).toBe(43);
     expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api', 'POST /api/counter token-2']);
+    expect(getToken).toHaveBeenCalledOnce();
     expect(appCheckHeaders()).toEqual([
       '/api -',
       '/api/counter app-check-token',
@@ -258,6 +262,27 @@ describe('ApiService with App Check', () => {
     ]);
     const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts.map(([, init]) => JSON.parse(init?.body as string))).toEqual([payload, payload]);
+  });
+
+  it('on a 401, retries at once, without waiting for App Check again', async () => {
+    vi.useFakeTimers();
+    // each getToken takes 400 ms (within the timeout)
+    vi.mocked(getToken).mockImplementation(
+      () => new Promise(resolve => setTimeout(() => resolve({ token: 'slow-app-check-token' }), 400))
+    );
+    stubApi([unauthorized, ok({ counter: 43 })]);
+
+    const saved = apiWithAppCheck(appCheck).postCounter(payload);
+    await vi.advanceTimersByTimeAsync(400);
+    // no more time has passed: the retry went out right after the 401, with the token of the first wait
+    expect(appCheckHeaders()).toEqual([
+      '/api -',
+      '/api/counter slow-app-check-token',
+      '/api -',
+      '/api/counter slow-app-check-token'
+    ]);
+    expect(await saved).toBe(43);
+    expect(getToken).toHaveBeenCalledOnce();
   });
 
   it('sends the request without the header when the SDK fails (reCAPTCHA, exchange or throttle error)', async () => {

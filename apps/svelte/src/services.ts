@@ -45,16 +45,18 @@ export class ApiService {
   /**
    * Sends the request with the token. The API answers 401 to an expired (after 1 hour) or invalid token: then the
    * token is fetched again and the request sent once more, and whatever that second response is, it is returned.
-   * Each send also carries the App Check token when there is one, waited for alongside the token (never longer than
-   * its timeout); without one the request goes as before. GET /api, the token endpoint, gets no App Check token: the
-   * server only checks App Check on /counter.
+   * Each send also carries the App Check token when there is one; without one the request goes as before. It is asked
+   * for once per call, in parallel with the token (never longer than its timeout), and the retry reuses it: a 401 is
+   * about the token, not App Check, so the retry does not wait for App Check again. GET /api, the token endpoint, gets
+   * no App Check token: the server only checks App Check on /counter.
    */
   private async authorizedFetch(
     path: string,
     init: { method?: 'POST'; headers?: Record<string, string>; body?: string } = {}
   ) {
+    const appCheckTokenOnce = this.appCheckToken();
     const send = async (token: Promise<string>) => {
-      const [jwt, appCheckToken] = await Promise.all([token, this.appCheckToken()]);
+      const [jwt, appCheckToken] = await Promise.all([token, appCheckTokenOnce]);
       const headers = {
         ...init.headers,
         Authorization: `Bearer ${jwt}`,
