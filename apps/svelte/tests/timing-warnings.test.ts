@@ -152,9 +152,12 @@ test('each save sends the clientId, appVersion and diagnostics; an identical re-
 
   // a changed cue is posted again, with the same clientId; any POST of the re-save would have come before it
   await page.getByLabel('Timings:').fill('00:00:00\n03:23:00\n05:47:00');
-  const third = (await saveAndPost(page)).postDataJSON();
+  const thirdPost = await saveAndPost(page);
+  const third = thirdPost.postDataJSON();
   expect(third.clientId).toBe(first.clientId);
   expect(third.diagnostics).toEqual({ timingWarning: 'none', durationsConverted: false, timingsSource: 'timingsBox' });
+  // the request event can come before the stub's route handler has recorded the POST
+  await expect.poll(() => posts.includes(thirdPost)).toBe(true);
   expect(posts).toHaveLength(2);
 });
 
