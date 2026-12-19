@@ -53,7 +53,9 @@ export default defineConfig([
     }
   },
   {
-    files: [`${app}/**/*.svelte`],
+    // components and rune modules (`*.svelte.ts`): svelte recommended sends both to svelte-eslint-parser, which needs
+    // the TypeScript parser for their scripts
+    files: [`${app}/**/*.svelte`, `${app}/**/*.svelte.{js,ts}`],
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
