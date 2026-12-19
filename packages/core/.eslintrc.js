@@ -19,8 +19,11 @@ module.exports = {
   ignorePatterns: ['/build/**/*', '.eslintrc.js', 'jest.config.js'],
   plugins: ['@typescript-eslint', 'import'],
   rules: {
-    quotes: ['warn', 'single'],
-    'no-unused-vars': 1,
+    // the quote style prettier picks: double quotes when the string holds a single quote
+    quotes: ['warn', 'single', { avoidEscape: true }],
+    // the base rule does not know TypeScript: it reports constructor parameter properties as unused
+    'no-unused-vars': 'off',
+    '@typescript-eslint/no-unused-vars': 'warn',
   },
   overrides: [
     {
