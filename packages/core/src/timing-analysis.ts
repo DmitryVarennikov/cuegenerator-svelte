@@ -14,20 +14,17 @@ const goesBackwards = (frames: number[]) => frames.some((value, i) => i > 0 && v
 
 /**
  * Whether the times of a track list are track lengths rather than start times:
- * (a) every line has a time, none is 0:00, none is 15:00 or more, and the list goes backwards at least once; or
+ * (a) every line has a time, none is 15:00 or more, and the list goes backwards at least once; or
  * (b) every line ends with a time in brackets: "Title (4:38)", "Title [4:38]".
- * Never for fewer than 2 tracks.
+ * Never for fewer than 2 tracks, and never when a time is 0:00: a track length is never 0:00
+ * (that also rules out a line without a time, which gets 0:00).
  */
 export const looksLikeTrackLengths = (tracks: ParsedTrackList): boolean => {
-  if (tracks.length < 2) return false;
+  const frames = tracks.map((track) => toFrames(track.time));
+  if (tracks.length < 2 || frames.some((value) => value === 0)) return false;
   if (tracks.every((track) => track.timeInBrackets)) return true;
 
-  const frames = tracks.map((track) => toFrames(track.time));
-  return (
-    tracks.every((track) => track.hasTime) &&
-    frames.every((value) => value > 0 && value < MAX_TRACK_LENGTH_SECONDS * FRAMES_PER_SECOND) &&
-    goesBackwards(frames)
-  );
+  return frames.every((value) => value < MAX_TRACK_LENGTH_SECONDS * FRAMES_PER_SECOND) && goesBackwards(frames);
 };
 
 /**

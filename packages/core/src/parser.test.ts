@@ -409,6 +409,26 @@ describe('Parser.parseTracks', () => {
       ['03:30:00', true],
     ]);
   });
+
+  test('marks a time in brackets at the end only when that time is the one in use', () => {
+    const lines = [
+      'Song (4:38)',
+      'Song [4:38]',
+      'Song 4:38',
+      '#1 00:00 Song (4:38)',
+      'Song [0:00] - [4:38]',
+      '0:00 A (4:38)',
+    ];
+    const actual = parser.parseTracks(lines.join('\n'));
+    expect(actual.map(({ time, timeInBrackets }) => [time, timeInBrackets])).toStrictEqual([
+      ['04:38:00', true],
+      ['04:38:00', true],
+      ['04:38:00', false],
+      ['00:00:00', false],
+      ['00:00:00', false],
+      ['00:00:00', false],
+    ]);
+  });
 });
 
 describe('Parser.parseTimings', () => {

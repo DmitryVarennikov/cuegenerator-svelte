@@ -192,6 +192,24 @@ describe('CueGenerator.createWithDiagnostics', () => {
         'backwards',
       ],
       ['a single bracketed line', 'A (4:38)', ['04:38:00'], 'none'],
+      [
+        'bracketed start times from 0:00',
+        'A - Song [00:00]\nB - Song [04:12]\nC - Song [08:55]',
+        ['00:00:00', '04:12:00', '08:55:00'],
+        'none',
+      ],
+      [
+        'bracketed start times from 0:00:00',
+        'A [0:00:00]\nB [0:45:10]\nC [1:30:00]',
+        ['00:00:00', '45:10:00', '90:00:00'],
+        'none',
+      ],
+      [
+        'start times followed by bracketed lengths',
+        'Track 1 00:00 Song (4:38)\nTrack 2 4:38 Song (3:10)',
+        ['00:00:00', '04:38:00'],
+        'none',
+      ],
     ])('%s', (_, trackList, times, warning) => {
       const input = props(trackList);
       const { cue, diagnostics } = generator.createWithDiagnostics(input);

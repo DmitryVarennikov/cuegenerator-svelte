@@ -40,6 +40,13 @@ describe('looksLikeTrackLengths', () => {
     it('not when a line starts with a time and ends with a bracketed one', () => {
       expect(looksLikeTrackLengths(tracks('0:00 A (4:38)\n4:38 B (5:10)'))).toBe(false);
     });
+    it('not when a bracketed time is 0:00: those are start times', () => {
+      expect(looksLikeTrackLengths(tracks('A - Song [00:00]\nB - Song [04:12]\nC - Song [08:55]'))).toBe(false);
+      expect(looksLikeTrackLengths(tracks('A [0:00:00]\nB [0:45:10]\nC [1:30:00]'))).toBe(false);
+    });
+    it('not when an earlier start time comes before the bracketed one', () => {
+      expect(looksLikeTrackLengths(tracks('#1 4:00 Song (4:38)\n#2 8:38 Song (5:10)'))).toBe(false);
+    });
   });
 
   it('never for a single track', () => {
