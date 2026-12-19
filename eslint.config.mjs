@@ -93,12 +93,8 @@ export default defineConfig([
       '@typescript-eslint/no-unused-vars': 'warn'
     }
   },
-  {
-    files: [`${core}/**/*.test.ts`],
-    languageOptions: { globals: globals.jest }
-  },
 
-  // CommonJS: `.cjs` in both workspaces, and core's `.js` (jest.config.js, .prettierrc.js), as core's package.json has
+  // CommonJS: `.cjs` in both workspaces, and core's `.js` (.prettierrc.js), as core's package.json has
   // no "type". typescript-eslint would parse them as modules and reject their require() calls.
   {
     files: [`${app}/**/*.cjs`, `${core}/**/*.{js,cjs}`],

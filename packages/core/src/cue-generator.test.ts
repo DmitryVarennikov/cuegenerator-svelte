@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { cueGeneratorFactory } from './cue-generator';
 import { Formatter } from './formatter';
 import { Parser } from './parser';
