@@ -6,7 +6,9 @@
   import { apiService, analyticService } from '../services';
   import { getClientId } from '../client-id';
   import { appVersion } from '../build-info';
-  import { buildCounterPayload, isResave } from '../save';
+  import { buildCounterPayload, createCounterPoster, isSameCue } from '../save';
+
+  const postCounterOnce = createCounterPoster();
 </script>
 
 <script lang="ts">
@@ -38,13 +40,14 @@
   const onSaveCueToFileClick = async () => {
     saveCueAsFile(cue, fileName);
     if (cueState) {
+      const state = cueState;
       analyticService.logCueFileSaved();
-      // an identical re-save is downloaded again, but neither counted nor stored
-      if (isResave(cueState, prevCueState)) return;
+      if (!isSameCue(state, prevCueState)) cueHistoryStore.set(state);
 
-      cueHistoryStore.set(cueState);
-      const payload = buildCounterPayload(cueState, { clientId: getClientId(), appVersion });
-      const counter = await apiService.postCounter(payload);
+      // an identical re-save of an already counted cue is downloaded again, but not posted
+      const counter = await postCounterOnce(state.output.cue, () =>
+        apiService.postCounter(buildCounterPayload(state, { clientId: getClientId(), appVersion }))
+      );
       if (counter) apiCueCounterStore.set(counter);
     }
   };
