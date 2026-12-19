@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
 import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytics';
+import { getToken, type AppCheck } from 'firebase/app-check';
 import { AnalyticService, ApiService } from './services';
+import { createAppCheckTokenGetter } from './app-check';
 
 vi.mock('firebase/analytics', () => ({ initializeAnalytics: vi.fn(), logEvent: vi.fn() }));
+vi.mock('firebase/app-check', () => ({
+  initializeAppCheck: vi.fn(),
+  getToken: vi.fn(),
+  ReCaptchaEnterpriseProvider: vi.fn()
+}));
 
 type Reply = { status: number; body: unknown };
 const ok = (body: unknown): Reply => ({ status: 200, body });
@@ -200,6 +207,112 @@ describe('ApiService', () => {
     expect(await api.getCounter()).toBe(0);
     expect(await api.getCounter()).toBe(42);
     expect(calls).toEqual(['GET /api', 'GET /api/counter token-1']);
+  });
+});
+
+describe('ApiService with App Check', () => {
+  const appCheck = { app: { name: '[DEFAULT]' } } as AppCheck;
+  /** A service whose App Check token comes from the mocked SDK through the real getter (1.5 s timeout). */
+  const apiWithAppCheck = (check: AppCheck | undefined) => new ApiService('', createAppCheckTokenGetter(check, 1500));
+  /** The X-Firebase-AppCheck header of each fetch, by URL ("-" when absent). */
+  const appCheckHeaders = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([url, init]) => `${url} ${(init?.headers as Record<string, string>)?.['X-Firebase-AppCheck'] ?? '-'}`
+      );
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(getToken).mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('sends the App Check token on GET and POST /api/counter, but not on GET /api', async () => {
+    vi.mocked(getToken).mockResolvedValue({ token: 'app-check-token' });
+    const calls = stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
+    const api = apiWithAppCheck(appCheck);
+
+    expect(await api.getCounter()).toBe(42);
+    expect(await api.postCounter(payload)).toBe(43);
+    expect(calls).toEqual(['GET /api', 'GET /api/counter token-1', 'POST /api/counter token-1']);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter app-check-token', '/api/counter app-check-token']);
+    expect(getToken).toHaveBeenCalledWith(appCheck, false);
+  });
+
+  it('sends the App Check token on the retry after a 401 too, with the same body', async () => {
+    vi.mocked(getToken).mockResolvedValue({ token: 'app-check-token' });
+    const calls = stubApi([unauthorized, ok({ counter: 43 })]);
+
+    expect(await apiWithAppCheck(appCheck).postCounter(payload)).toBe(43);
+    expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api', 'POST /api/counter token-2']);
+    expect(appCheckHeaders()).toEqual([
+      '/api -',
+      '/api/counter app-check-token',
+      '/api -',
+      '/api/counter app-check-token'
+    ]);
+    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(posts.map(([, init]) => JSON.parse(init?.body as string))).toEqual([payload, payload]);
+  });
+
+  it('sends the request without the header when the SDK fails (reCAPTCHA, exchange or throttle error)', async () => {
+    vi.mocked(getToken).mockRejectedValue(
+      Object.assign(new Error('reCAPTCHA error.'), { code: 'appCheck/recaptcha-error' })
+    );
+    stubApi([ok({ counter: 43 })]);
+
+    expect(await apiWithAppCheck(appCheck).postCounter(payload)).toBe(43);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -']);
+  });
+
+  it('sends the request without the header when getToken throws', async () => {
+    vi.mocked(getToken).mockImplementation(() => {
+      throw new Error('boom');
+    });
+    stubApi([ok({ counter: 43 })]);
+
+    expect(await apiWithAppCheck(appCheck).postCounter(payload)).toBe(43);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -']);
+  });
+
+  it('sends the request without the header, after 1.5 s, when no token comes', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getToken).mockImplementation(() => new Promise(() => undefined));
+    stubApi([ok({ counter: 43 }), ok({ counter: 44 })]);
+    const api = apiWithAppCheck(appCheck);
+
+    const saved = api.postCounter(payload);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(appCheckHeaders()).toEqual(['/api -']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await saved).toBe(43);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -']);
+
+    // the stuck attempt is still pending: the next save goes at once, without waiting again
+    expect(await api.postCounter(payload)).toBe(44);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -', '/api/counter -']);
+  });
+
+  it('sends the request without the header when there is no App Check', async () => {
+    stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
+    const api = apiWithAppCheck(undefined);
+
+    expect(await api.getCounter()).toBe(42);
+    expect(await api.postCounter(payload)).toBe(43);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -', '/api/counter -']);
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it('by default (no App Check token getter) sends no header', async () => {
+    stubApi([ok({ counter: 42 })]);
+
+    expect(await new ApiService('').getCounter()).toBe(42);
+    expect(appCheckHeaders()).toEqual(['/api -', '/api/counter -']);
   });
 });
 

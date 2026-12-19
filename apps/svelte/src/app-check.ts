@@ -1,0 +1,75 @@
+import type { FirebaseApp } from 'firebase/app';
+import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
+import { firebaseApp } from './firebase';
+
+/** The header the server reads the App Check token from (the Firebase SDKs' standard one). */
+export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
+
+/**
+ * The longest an API call waits for an App Check token before it goes without one. The first token of a page load
+ * needs reCAPTCHA Enterprise's scripts (loaded when App Check starts), an attestation and the exchange with
+ * content-firebaseappcheck.googleapis.com: usually well under a second, and it falls on the page-load counter read.
+ * Later calls, saves included, get the token the SDK keeps (memory, then IndexedDB) at once, until it expires: with no
+ * token listener the SDK does not refresh it ahead of time (`isTokenAutoRefreshEnabled` alone starts no refresher), so
+ * the first call after its TTL exchanges a new one, within this timeout too. 1.5 s covers a slow first token without
+ * holding a request back noticeably; the server only monitors App Check, so a request without the token loses nothing.
+ */
+export const APP_CHECK_TOKEN_TIMEOUT_MS = 1500;
+
+/**
+ * Starts App Check (reCAPTCHA Enterprise) on the Firebase app, or gives undefined without a Firebase app, without a
+ * site key (development and unit tests) or outside the browser (prerender). Never throws: the site works without it.
+ */
+export function createAppCheck(
+  app: FirebaseApp | undefined,
+  siteKey: string | undefined,
+  inBrowser = typeof window !== 'undefined'
+): AppCheck | undefined {
+  if (!app || !siteKey || !inBrowser) return undefined;
+  try {
+    return initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  } catch (e) {
+    console.warn('App Check is off:', e instanceof Error ? e.message : e);
+    return undefined;
+  }
+}
+
+/**
+ * Gives a function that resolves the current App Check token, or undefined (send the request without one) when there
+ * is no App Check, getToken rejects (any SDK error), or no token comes within the timeout. It never rejects.
+ *
+ * Fail fast: once an attempt has timed out, later calls do not wait while it is still pending (reCAPTCHA stuck
+ * loading); they go without a token at once. The SDK gives up on an attempt after 60 s at most; once it has settled,
+ * the next call waits for a token again.
+ */
+export function createAppCheckTokenGetter(
+  appCheck: AppCheck | undefined,
+  timeoutMs = APP_CHECK_TOKEN_TIMEOUT_MS
+): () => Promise<string | undefined> {
+  if (!appCheck) return async () => undefined;
+  let stalled: Promise<unknown> | undefined;
+  return async () => {
+    if (stalled) return undefined;
+    // getToken(…, false) reuses the token the SDK holds; it rejects on any SDK error (reCAPTCHA, exchange, throttle)
+    const attempt = Promise.resolve()
+      .then(() => getToken(appCheck, false))
+      .then(result => result?.token || undefined)
+      .catch(() => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<'timeout'>(resolve => (timer = setTimeout(() => resolve('timeout'), timeoutMs)));
+    const token = await Promise.race([attempt, timedOut]);
+    clearTimeout(timer);
+    if (token !== 'timeout') return token;
+    stalled = attempt;
+    void attempt.finally(() => {
+      if (stalled === attempt) stalled = undefined;
+    });
+    return undefined;
+  };
+}
+
+/** The site's App Check, on the one Firebase app; undefined without a site key (development, unit tests). */
+export const appCheck = createAppCheck(firebaseApp, import.meta.env.VITE_RECAPTCHA_SITE_KEY);
