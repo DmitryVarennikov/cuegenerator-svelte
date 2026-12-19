@@ -87,6 +87,17 @@ describe('createLastPostedCue', () => {
     lastPosted.set(cue);
     expect(lastPosted.get()).toBe(cue);
   });
+  it('prefers the cue set in this session when the storage keeps an older one it cannot overwrite', () => {
+    const storage = memoryStorage();
+    storage.setItem(lastPostedCueKey, 'older cue');
+    storage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    const lastPosted = createLastPostedCue(() => storage);
+    expect(lastPosted.get()).toBe('older cue');
+    lastPosted.set(cue);
+    expect(lastPosted.get()).toBe(cue);
+  });
   it('keeps it in memory outside a browser', () => {
     const lastPosted = createLastPostedCue(() => undefined);
     lastPosted.set(cue);

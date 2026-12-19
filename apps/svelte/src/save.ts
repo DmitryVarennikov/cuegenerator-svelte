@@ -27,10 +27,12 @@ export function createLastPostedCue(getStorage: () => Storage | undefined = defa
   let inMemory: string | undefined;
   return {
     get(): string | undefined {
+      // a cue set in this session wins: when setItem failed, the storage still holds an older one
+      if (inMemory !== undefined) return inMemory;
       try {
-        return getStorage()?.getItem(lastPostedCueKey) ?? inMemory;
+        return getStorage()?.getItem(lastPostedCueKey) ?? undefined;
       } catch {
-        return inMemory;
+        return undefined;
       }
     },
     set(cue: string) {
