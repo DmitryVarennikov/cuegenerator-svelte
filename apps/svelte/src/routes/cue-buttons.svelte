@@ -71,7 +71,7 @@
   value="Load my prev Cue"
   class="btn btn-load-cue"
 />
-<div class="clear" />
+<div class="clear"></div>
 
 <style>
   .btn {

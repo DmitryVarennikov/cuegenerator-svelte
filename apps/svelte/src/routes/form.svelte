@@ -50,16 +50,16 @@
       {/each}
     </select>
     <label for="trackList">Tracklist:</label>
-    <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList} />
+    <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList}></textarea>
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help" tabindex="-1">Help</a></sup></label>
-    <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList} />
+    <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList}></textarea>
   </section>
   <section class="panel panel-right">
     <TimingWarning
       timingWarning={diagnostics?.timingWarning ?? 'none'}
       durationsConverted={diagnostics?.durationsConverted ?? false}
     />
-    <textarea id="cue" readonly value={cue} />
+    <textarea id="cue" readonly value={cue}></textarea>
   </section>
 </div>
 
