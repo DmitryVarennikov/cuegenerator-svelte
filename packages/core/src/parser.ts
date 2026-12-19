@@ -86,10 +86,11 @@ export class ParserHelper {
    * Take the first time standing alone out of the middle of the value, in brackets or bare:
    * "Title (5:00) [Label]" -> "Title [Label]", "Title 9:30 Remix" -> "Title Remix".
    * A time sharing its brackets with words or glued to a word stays: "Title (12:30 Mix)", "Title9:30 Remix".
+   * A bare time needs a word before it: one opening the value ("4:44 (Live)") or making it whole ("4:44") stays.
    */
   separateMidTime(value: string) {
     const matches = value.match(
-      /\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]|(?:^|\s)((?:\d{1,3}:)?\d{1,4}:\d{2})(?!\S)/
+      /\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]|\s((?:\d{1,3}:)?\d{1,4}:\d{2})(?!\S)/
     );
     if (!matches) {
       return { time: '', residue: value };
@@ -176,19 +177,26 @@ export class ParserHelper {
     return value;
   }
 
-  /** The number the value opens with when only a space follows it, the one `cleanOffTime` takes with `bareNumbering` */
-  leadingBareNumber(value: string): number | undefined {
+  /**
+   * The number the value opens with when only a space follows it, as written ("04"),
+   * the one `cleanOffTime` takes with `bareNumbering`
+   */
+  leadingBareNumber(value: string): string | undefined {
     const matches = value.match(/^(?:\]? )?(\d{1,3}) (?![-—–―] )./);
-    return matches ? parseInt(matches[1], 10) : undefined;
+    return matches ? matches[1] : undefined;
   }
 
   /**
-   * Whether the bare numbers lines open with count the tracks: 1, 2, 3… or 0, 1, 2…, on two lines or more.
-   * Lines without one do not break the run (a "Side B" heading).
+   * For each line, whether the bare number it opens with (see `leadingBareNumber`) is its track number:
+   * - a zero-padded one ("01", "007") always, on any number of lines;
+   * - any other only when at least 3 lines open with a bare number and the numbers increase line by line,
+   *   from any number and with gaps (disc 2: 13, 14, 15…). Lines without one do not break the run (a "Side B" heading).
+   * Otherwise the number is part of the name: "50 Cent", "1 Giant Leap - …\n2 Unlimited - …".
    */
-  isTrackNumbering(numbers: Array<number | undefined>) {
-    const run = numbers.filter((n): n is number => n !== undefined);
-    return run.length >= 2 && run[0] <= 1 && run.every((n, i) => i === 0 || n === run[i - 1] + 1);
+  trackNumbering(numbers: Array<string | undefined>): boolean[] {
+    const run = numbers.filter((n): n is string => n !== undefined).map((n) => parseInt(n, 10));
+    const counting = run.length >= 3 && run.every((n, i) => i === 0 || n > run[i - 1]);
+    return numbers.map((n) => n !== undefined && (counting || /^0\d/.test(n)));
   }
 
   removeEmptyBrackets(value: string) {
@@ -240,13 +248,13 @@ export class Parser {
       .filter((row) => row.length)
       .map((row) => this.parseTrackLine(row));
 
-    // "01 Artist - Title": a bare number in front is the track number only when the lines count up with it,
-    // otherwise it belongs to the name ("50 Cent - In Da Club")
-    const bareNumbering = helper.isTrackNumbering(lines.map(({ lead }) => helper.leadingBareNumber(lead)));
+    // "01 Artist - Title": a bare number in front is the track number when it is zero-padded or the lines count up
+    // with it, otherwise it belongs to the name ("50 Cent - In Da Club")
+    const bareNumbering = helper.trackNumbering(lines.map(({ lead }) => helper.leadingBareNumber(lead)));
 
     return lines.map(({ lead, titleRest, hasPerformer, ...line }, i) => {
       // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
-      const name = helper.removeNumbering(helper.cleanOffTime(lead, bareNumbering).trim());
+      const name = helper.removeNumbering(helper.cleanOffTime(lead, bareNumbering[i]).trim());
       return {
         track: i + 1,
         performer: helper.replaceDoubleQuotes(hasPerformer ? name : ''),
@@ -294,7 +302,8 @@ export class Parser {
         titleRest = helper.separateLeadingTime(performerTitle.title).residue;
       } else if (separator === ' – ' || separator === ' ― ') {
         // origin/main never split at these, so it found a time anywhere in the line:
-        // "Artist – Title (5:00) [Label]" at 5:00, "Artist – Title 9:30 Remix" at 9:30
+        // "Artist – Title (5:00) [Label]" at 5:00, "Artist – Title 9:30 Remix" at 9:30.
+        // A time opening the title was taken just above ("Artist – 3:30 Title"), as on main and before it
         const mid = helper.separateMidTime(performerTitle.title);
         startTime = mid.time;
         titleRest = mid.residue;
