@@ -189,14 +189,18 @@ export class ParserHelper {
   /**
    * For each line, whether the bare number it opens with (see `leadingBareNumber`) is its track number:
    * - a zero-padded one ("01", "007") always, on any number of lines;
-   * - any other only when at least 3 lines open with a bare number and the numbers increase line by line,
-   *   from any number and with gaps (disc 2: 13, 14, 15…). Lines without one do not break the run (a "Side B" heading).
+   * - any other only when the numbers increase line by line, from any number and with gaps (disc 2: 13, 14, 15…),
+   *   and either at least 3 lines open with one or one of them is zero-padded ("09 …\n10 …").
+   *   Lines without one do not break the run (a "Side B" heading).
    * Otherwise the number is part of the name: "50 Cent", "1 Giant Leap - …\n2 Unlimited - …".
    */
   trackNumbering(numbers: Array<string | undefined>): boolean[] {
-    const run = numbers.filter((n): n is string => n !== undefined).map((n) => parseInt(n, 10));
-    const counting = run.length >= 3 && run.every((n, i) => i === 0 || n > run[i - 1]);
-    return numbers.map((n) => n !== undefined && (counting || /^0\d/.test(n)));
+    const written = numbers.filter((n): n is string => n !== undefined);
+    const zeroPadded = (n: string) => /^0\d/.test(n);
+    const run = written.map((n) => parseInt(n, 10));
+    const increasing = run.every((n, i) => i === 0 || n > run[i - 1]);
+    const counting = increasing && (run.length >= 3 || written.some(zeroPadded));
+    return numbers.map((n) => n !== undefined && (counting || zeroPadded(n)));
   }
 
   removeEmptyBrackets(value: string) {

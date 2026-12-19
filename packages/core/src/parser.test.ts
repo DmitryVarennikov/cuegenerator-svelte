@@ -450,7 +450,7 @@ describe('Parser.parseTrackList leading numbering', () => {
 });
 
 // a bare number and a space in front is a track number when it is zero-padded,
-// or when at least 3 lines open with one and the numbers increase; otherwise it is part of the name
+// or when the numbers increase on at least 3 lines or alongside a zero-padded one; otherwise it is part of the name
 describe('Parser.parseTrackList a bare leading number', () => {
   const performersAndTitles = (value: string) =>
     parser.parseTrackList(value).map(({ performer, title }) => [performer, title]);
@@ -469,6 +469,30 @@ describe('Parser.parseTrackList a bare leading number', () => {
     ['with a gap', '01 A - X\n02 B - Y\n04 C - Z', ['A', 'B', 'C']],
   ])('is taken off a zero-padded list %s', (_, value, performers) => {
     expect(parser.parseTrackList(value).map(({ performer }) => performer)).toStrictEqual(performers);
+  });
+
+  const letters = 'ABCDEFGHIJK'.split('');
+  test.each([
+    ['09 and 10', '09 A - X\n10 B - Y', ['A', 'B']],
+    ['01 to 11', letters.map((letter, i) => `${String(i + 1).padStart(2, '0')} ${letter} - X`).join('\n'), letters],
+    ['08 to 11', '08 A - X\n09 B - X\n10 C - X\n11 D - X', ['A', 'B', 'C', 'D']],
+  ])('is taken off the 10+ numbers of a zero-padded list, %s', (_, value, performers) => {
+    expect(parser.parseTrackList(value).map(({ performer }) => performer)).toStrictEqual(performers);
+  });
+
+  test('keeps "50 Cent" whole in a zero-padded list', () => {
+    expect(performersAndTitles('01 A - X\n02 50 Cent - Y')).toStrictEqual([
+      ['A', 'X'],
+      ['50 Cent', 'Y'],
+    ]);
+  });
+
+  // the padded 09 is numbering on its own; 10 does not count up to it, so it stays in the name
+  test('takes only the zero-padded number off when the numbers decrease', () => {
+    expect(performersAndTitles('10 A - X\n09 B - Y')).toStrictEqual([
+      ['10 A', 'X'],
+      ['B', 'Y'],
+    ]);
   });
 
   test.each([
