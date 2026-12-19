@@ -5,7 +5,14 @@ import { firebaseApp } from './firebase';
 
 // NOTE: exported only for the test purpose
 export class ApiService {
-  private baseUrl = import.meta.env.VITE_API_BASE_URL;
+  private readonly baseUrl: string;
+  /**
+   * @param baseUrl origin the API calls go to. Empty (the default, see `.env.*`): same-origin relative URLs (`/api`,
+   * `/api/counter`), served by the Firebase Hosting rewrite in production and the Vite proxy in development.
+   */
+  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? '') {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
   // one promise, so concurrent calls share a single token request
   private token?: Promise<string>;
 
