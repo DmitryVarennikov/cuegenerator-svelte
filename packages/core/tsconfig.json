@@ -15,5 +15,5 @@
     // no ambient @types: without this list, tsc takes in every @types package hoisted in the monorepo
     "types": []
   },
-  "include": ["src/**/*.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "vitest.config.mts"]
 }
