@@ -14,6 +14,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 - Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
 - Each same-repo pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
+- `firebase.json` redirects `/help.html` and `/help/` to `/help` (301); Hosting applies redirects before static files and rewrites. Without them `/help.html` serves the prerendered `public/help.html`, whose client router then shows its 404 for that path, and `/help/` loads the page's relative `./_app/...` assets from `/help/_app/...` and renders blank. `/help` itself (no `cleanUrls`) is served by the `**` → `/index.html` catch-all, and the client router renders the help page.
 - Both workflows deploy with `FirebaseExtended/action-hosting-deploy` (pinned by SHA). The root's `firebase-tools` (16, needs Node 22 or later) serves only the local `npm run deploy` (`pre-deploy`, then `firebase deploy --only hosting:cuegenerator-v3`) and `npm run preview` (a `tmp` preview channel).
 
 ## Git hooks (simple-git-hooks, installed by `npm ci`)

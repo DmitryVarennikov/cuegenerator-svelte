@@ -8,6 +8,18 @@
         "**/.*",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/help.html",
+          "destination": "/help",
+          "type": 301
+        },
+        {
+          "source": "/help/",
+          "destination": "/help",
+          "type": 301
+        }
+      ],
       "rewrites": [
         {
           "source": "**",
