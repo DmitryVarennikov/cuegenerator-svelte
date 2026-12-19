@@ -210,6 +210,12 @@ describe('CueGenerator.createWithDiagnostics', () => {
         ['00:00:00', '04:38:00'],
         'none',
       ],
+      [
+        'start times after the separator followed by bracketed lengths',
+        '01 – 00:30 A – Song (4:38)\n02 – 05:08 B – Song (3:10)',
+        ['00:30:00', '05:08:00'],
+        'none',
+      ],
     ])('%s', (_, trackList, times, warning) => {
       const input = props(trackList);
       const { cue, diagnostics } = generator.createWithDiagnostics(input);

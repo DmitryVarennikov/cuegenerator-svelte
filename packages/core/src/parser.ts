@@ -276,7 +276,7 @@ export class Parser {
       time: helper.castTime(rawTime),
       hasTime: rawTime !== '',
       // only when the bracketed time at the end is the one in use: "#1 00:00 Song (4:38)" starts at 00:00
-      timeInBrackets: !timeLead.time && trailingInBrackets,
+      timeInBrackets: !startTime && trailingInBrackets,
     };
   }
 
