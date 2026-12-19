@@ -4,6 +4,11 @@ import { createFirebaseApp } from './firebase';
 
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({ name: '[DEFAULT]' })) }));
 vi.mock('firebase/analytics', () => ({ initializeAnalytics: vi.fn(() => ({ kind: 'analytics' })), logEvent: vi.fn() }));
+vi.mock('firebase/app-check', () => ({
+  initializeAppCheck: vi.fn(() => ({ kind: 'appCheck' })),
+  getToken: vi.fn(),
+  ReCaptchaEnterpriseProvider: vi.fn()
+}));
 
 const config = {
   apiKey: 'test-api-key',
@@ -46,10 +51,13 @@ describe('the site with a Firebase config', () => {
     log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { initializeApp } = await import('firebase/app');
     const { initializeAnalytics, logEvent } = await import('firebase/analytics');
-    [initializeApp, initializeAnalytics, logEvent].forEach(fn => vi.mocked(fn).mockClear());
+    const { initializeAppCheck } = await import('firebase/app-check');
+    [initializeApp, initializeAnalytics, logEvent, initializeAppCheck].forEach(fn => vi.mocked(fn).mockClear());
   });
   afterEach(() => {
     vi.doUnmock('./config');
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -75,5 +83,34 @@ describe('the site with a Firebase config', () => {
 
     const logged = JSON.stringify(log.mock.calls);
     for (const value of Object.values(config)) expect(logged).not.toContain(value);
+  });
+
+  it('with a reCAPTCHA site key, in the browser, starts App Check once on that app', async () => {
+    vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', 'test-site-key');
+    vi.stubGlobal('window', {});
+    await import('./routes/+layout');
+    await import('./services');
+    const { firebaseApp } = await import('./firebase');
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+
+    expect(initializeAppCheck).toHaveBeenCalledOnce();
+    expect(vi.mocked(initializeAppCheck).mock.calls[0][0]).toBe(firebaseApp);
+    expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith('test-site-key');
+  });
+
+  it('without a reCAPTCHA site key (development, unit tests) starts no App Check', async () => {
+    vi.stubGlobal('window', {});
+    await import('./services');
+    const { initializeAppCheck } = await import('firebase/app-check');
+
+    expect(initializeAppCheck).not.toHaveBeenCalled();
+  });
+
+  it('outside the browser (a prerender in Node) starts no App Check, even with a site key', async () => {
+    vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', 'test-site-key');
+    await import('./services');
+    const { initializeAppCheck } = await import('firebase/app-check');
+
+    expect(initializeAppCheck).not.toHaveBeenCalled();
   });
 });

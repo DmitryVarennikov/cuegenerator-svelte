@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './fixtures';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 
@@ -9,7 +9,7 @@ import { loadEnv } from 'vite';
  * It needs the Firebase config the Playwright build is made with (`.env.production`). Nothing reaches Google but the
  * gtag.js script itself, which the SDK loads from googletagmanager.com and which makes the hits: the hits are
  * answered here with a 204, Firebase Installations and the SDK's config fetch are faked, the counter API is stubbed,
- * and any other request off the site is aborted.
+ * and the fixture (tests/fixtures.ts) aborts any other request off the site, reCAPTCHA and App Check included.
  */
 const appDir = fileURLToPath(new URL('..', import.meta.url));
 const firebase = loadEnv('production', appDir, 'VITE_APP_');
@@ -22,13 +22,8 @@ const webConfig = /^https:\/\/firebase\.googleapis\.com\/v1alpha\/projects\/-\/a
 
 type Hit = { url: string; body: string | null };
 
-async function stubNetwork(context: BrowserContext, baseURL: string, hits: Hit[]) {
-  const site = new URL(baseURL).origin;
-  // Playwright tries the routes last registered first, so this catch-all only gets what no route below takes
-  await context.route(
-    url => url.origin !== site,
-    route => route.abort()
-  );
+async function stubNetwork(context: BrowserContext, hits: Hit[]) {
+  // Playwright tries the routes last registered first, so these win over the fixture's catch-all, which aborts the rest
   await context.route(gtagScript, route => route.continue());
   await context.route(collect, route => {
     hits.push({ url: route.request().url(), body: route.request().postData() });
@@ -92,11 +87,11 @@ async function makeCueWithTimingWarning(page: Page) {
   await expect(page.getByTestId('timing-warning')).toBeHidden();
 }
 
-test('sends GA4 the same events and params', async ({ page, context, baseURL }) => {
+test('sends GA4 the same events and params', async ({ page, context }) => {
   test.setTimeout(60_000);
   expect(firebase.VITE_APP_MEASUREMENT_ID, 'the Firebase config of .env.production').toBeTruthy();
   const hits: Hit[] = [];
-  await stubNetwork(context, baseURL ?? 'http://localhost:4173', hits);
+  await stubNetwork(context, hits);
 
   await page.goto('/');
   await makeCueWithTimingWarning(page);

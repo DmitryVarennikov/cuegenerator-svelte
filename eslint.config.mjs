@@ -64,6 +64,32 @@ export default defineConfig([
     }
   },
   {
+    // e2e tests take `test` from tests/fixtures.ts, whose context blocks every third-party request (GA4, Firebase,
+    // reCAPTCHA): a test importing @playwright/test directly would send real hits to production. Playwright runs every
+    // file under tests/ with one of its extensions whose path matches `testMatch` (playwright.config.ts), an unanchored
+    // regex: `*.spec.*` and `.js` too, and even `latest.ts`. So the rule covers every such file but the fixture itself.
+    files: [`${app}/tests/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}`],
+    ignores: [`${app}/tests/fixtures.ts`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              message: "Import from './fixtures': its test blocks third-party requests."
+            },
+            {
+              // the same test, re-exported by the playwright package
+              name: 'playwright/test',
+              message: "Import from './fixtures': its test blocks third-party requests."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     // components and rune modules (`*.svelte.ts`): svelte recommended sends both to svelte-eslint-parser, which needs
     // the TypeScript parser for their scripts
     files: [`${app}/**/*.svelte`, `${app}/**/*.svelte.{js,ts}`],

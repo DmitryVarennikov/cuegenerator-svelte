@@ -2,16 +2,24 @@ import type { FirebaseApp } from 'firebase/app';
 import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytics';
 import type { ApiRequest, ApiResponse, TimingWarning } from './types';
 import { firebaseApp } from './firebase';
+import { APP_CHECK_HEADER, appCheck, createAppCheckTokenGetter } from './app-check';
 
 // NOTE: exported only for the test purpose
 export class ApiService {
   private readonly baseUrl: string;
+  private readonly appCheckToken: () => Promise<string | undefined>;
   /**
    * @param baseUrl origin the API calls go to. Empty (the default, see `.env.*`): same-origin relative URLs (`/api`,
    * `/api/counter`), served by the Firebase Hosting rewrite in production and the Vite proxy in development.
+   * @param appCheckToken gives the App Check token for the /api/counter calls, or undefined to send them without it
+   * (see `createAppCheckTokenGetter`); it must never reject. The default sends none.
    */
-  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? '') {
+  constructor(
+    baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? '',
+    appCheckToken: () => Promise<string | undefined> = async () => undefined
+  ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.appCheckToken = appCheckToken;
   }
   // one promise, so concurrent calls share a single token request
   private token?: Promise<string>;
@@ -37,18 +45,30 @@ export class ApiService {
   /**
    * Sends the request with the token. The API answers 401 to an expired (after 1 hour) or invalid token: then the
    * token is fetched again and the request sent once more, and whatever that second response is, it is returned.
+   * Each send also carries the App Check token when there is one; without one the request goes as before. It is asked
+   * for once per call, in parallel with the token (never longer than its timeout), and the retry reuses it: a 401 is
+   * about the token, not App Check, so the retry does not wait for App Check again. GET /api, the token endpoint, gets
+   * no App Check token: the server only checks App Check on /counter.
    */
   private async authorizedFetch(
     path: string,
     init: { method?: 'POST'; headers?: Record<string, string>; body?: string } = {}
   ) {
-    const send = (token: string) =>
-      fetch(this.baseUrl + path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
+    const appCheckTokenOnce = this.appCheckToken();
+    const send = async (token: Promise<string>) => {
+      const [jwt, appCheckToken] = await Promise.all([token, appCheckTokenOnce]);
+      const headers = {
+        ...init.headers,
+        Authorization: `Bearer ${jwt}`,
+        ...(appCheckToken ? { [APP_CHECK_HEADER]: appCheckToken } : {})
+      };
+      return fetch(this.baseUrl + path, { ...init, headers });
+    };
     const token = this.fetchToken();
-    const res = await send(await token);
+    const res = await send(token);
     if (res.status !== 401) return res;
     this.dropToken(token);
-    return send(await this.fetchToken());
+    return send(this.fetchToken());
   }
   async getCounter(): Promise<number> {
     try {
@@ -102,5 +122,5 @@ export class AnalyticService {
   }
 }
 
-export const apiService = new ApiService();
+export const apiService = new ApiService(undefined, createAppCheckTokenGetter(appCheck));
 export const analyticService = new AnalyticService(firebaseApp);
