@@ -8,8 +8,8 @@ export const cueHistoryKey = 'cueHistory';
 export function createCueHistoryStore(stackLimit = 10) {
   let initCueState = [];
   try {
-    if (browser && window.localStorage.getItem(cueHistoryKey))
-      initCueState = JSON.parse(localStorage.getItem(cueHistoryKey)!);
+    const stored = browser ? window.localStorage.getItem(cueHistoryKey) : null;
+    if (stored) initCueState = JSON.parse(stored);
   } catch {
     // no (readable) local storage: the history lives in memory only
   }
