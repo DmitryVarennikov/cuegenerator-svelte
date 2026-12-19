@@ -133,7 +133,7 @@ describe('createCounterPoster', () => {
   });
   it('posts the same cue again when the previous post failed', async () => {
     const { postCounterOnce } = setup();
-    const post = vi.fn<[], Promise<number | undefined>>().mockResolvedValueOnce(undefined).mockResolvedValueOnce(8);
+    const post = vi.fn<() => Promise<number | undefined>>().mockResolvedValueOnce(undefined).mockResolvedValueOnce(8);
     expect(await postCounterOnce(cue, post)).toBeUndefined();
     expect(await postCounterOnce(cue, post)).toBe(8);
     expect(post).toHaveBeenCalledTimes(2);
@@ -141,7 +141,7 @@ describe('createCounterPoster', () => {
   it('posts the same cue again when the previous post threw', async () => {
     const { postCounterOnce } = setup();
     const post = vi
-      .fn<[], Promise<number | undefined>>()
+      .fn<() => Promise<number | undefined>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(8);
     await expect(postCounterOnce(cue, post)).rejects.toThrow('offline');
