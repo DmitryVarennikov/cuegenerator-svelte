@@ -83,17 +83,20 @@ export class ParserHelper {
   }
 
   /**
-   * Take the first time standing alone in brackets out of the middle of the value:
-   * "Title (5:00) [Label]" -> "Title [Label]"; "Title (12:30 Mix)" keeps its time.
+   * Take the first time standing alone out of the middle of the value, in brackets or bare:
+   * "Title (5:00) [Label]" -> "Title [Label]", "Title 9:30 Remix" -> "Title Remix".
+   * A time sharing its brackets with words or glued to a word stays: "Title (12:30 Mix)", "Title9:30 Remix".
    */
-  separateBracketedTime(value: string) {
-    const matches = value.match(/\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]/);
+  separateMidTime(value: string) {
+    const matches = value.match(
+      /\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]|(?:^|\s)((?:\d{1,3}:)?\d{1,4}:\d{2})(?!\S)/
+    );
     if (!matches) {
       return { time: '', residue: value };
     }
     const at = matches.index as number;
     const residue = `${value.slice(0, at).trim()} ${value.slice(at + matches[0].length).trim()}`.trim();
-    return { time: matches[1] || matches[2], residue };
+    return { time: matches[1] || matches[2] || matches[3], residue };
   }
 
   separateTime(value: string) {
@@ -256,10 +259,11 @@ export class Parser {
       } else if (startTime) {
         titleRest = helper.separateLeadingTime(performerTitle.title).residue;
       } else if (separator === ' – ' || separator === ' ― ') {
-        // origin/main never split at these, so it read "Artist – Title (5:00) [Label]" at 5:00
-        const bracketed = helper.separateBracketedTime(performerTitle.title);
-        startTime = bracketed.time;
-        titleRest = bracketed.residue;
+        // origin/main never split at these, so it found a time anywhere in the line:
+        // "Artist – Title (5:00) [Label]" at 5:00, "Artist – Title 9:30 Remix" at 9:30
+        const mid = helper.separateMidTime(performerTitle.title);
+        startTime = mid.time;
+        titleRest = mid.residue;
       }
     }
 

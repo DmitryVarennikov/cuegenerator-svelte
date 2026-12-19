@@ -383,6 +383,32 @@ describe('Parser.parseTrackList a time alone in brackets inside the title', () =
   });
 });
 
+// origin/main read a bare time anywhere in a line it did not split, i.e. one with an en dash or a horizontal bar
+describe('Parser.parseTrackList a bare time standing alone inside the title', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['Artist – Title 9:30 Remix', { performer: 'Artist', title: 'Title Remix', time: '09:30:00' }],
+    ['Artist ― Title 9:30 Remix', { performer: 'Artist', title: 'Title Remix', time: '09:30:00' }],
+    ['Artist – Title 1:02:30 Remix', { performer: 'Artist', title: 'Title Remix', time: '62:30:00' }],
+    // the first time in the title wins, bare or alone in brackets, and over a time at the end of the line
+    ['Artist – Title 9:30 Remix (05:00)', { performer: 'Artist', title: 'Title Remix', time: '09:30:00' }],
+    [
+      'Artist – Title (05:00) Remix 9:30 Edit',
+      { performer: 'Artist', title: 'Title Remix 9:30 Edit', time: '05:00:00' },
+    ],
+    ['Artist – Title 9:30 Remix 4:38', { performer: 'Artist', title: 'Title Remix', time: '09:30:00' }],
+    // a time glued to a word is part of the title
+    ['Artist – Title9:30 Remix', { performer: 'Artist', title: 'Title9:30 Remix', time: '00:00:00' }],
+    ['Artist – Title 9:30Remix', { performer: 'Artist', title: 'Title 9:30Remix', time: '00:00:00' }],
+    // origin/main split these and never looked into the title: no time
+    ['Artist - Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    ['Artist — Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
 describe('Parser.parseTrackList leading numbering', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
     ['1. Song', { performer: '', title: 'Song', time: '00:00:00' }],
