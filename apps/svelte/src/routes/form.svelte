@@ -1,7 +1,7 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   import { cueGeneratorFactory } from '@cuegenerator-v2/core';
   import { cueStore } from '../stores';
-  import type { CueDiagnostics } from '../types';
+  import type { CueInputState } from '../types';
   import TimingWarning from './timing-warning.svelte';
 
   const cueGenerator = cueGeneratorFactory();
@@ -9,35 +9,34 @@
 </script>
 
 <script lang="ts">
-  export let performer = '';
-  export let title = '';
-  export let fileName = '';
-  export let fileType = fileTypes[0];
-  export let trackList = '';
-  export let regionsList = '';
-  let cue = '';
-  let diagnostics: CueDiagnostics | undefined;
+  // the initial values; the inputs below edit them in place
+  let {
+    performer = '',
+    title = '',
+    fileName = '',
+    fileType = fileTypes[0],
+    trackList = '',
+    regionsList = ''
+  }: Partial<CueInputState> = $props();
 
-  $: {
-    ({ cue, diagnostics } = cueGenerator.createWithDiagnostics({
-      performer,
-      title,
-      fileName,
-      fileType,
-      trackList,
-      regionsList
-    }));
+  const output = $derived(
+    cueGenerator.createWithDiagnostics({ performer, title, fileName, fileType, trackList, regionsList })
+  );
+  const cue = $derived(output.cue);
+  const diagnostics = $derived(output.diagnostics);
+
+  $effect(() => {
     cueStore.set({
       input: { performer, title, fileName, fileType, trackList, regionsList },
       output: { cue, diagnostics }
     });
-  }
+  });
 </script>
 
 <div class="container">
   <section class="panel panel-left">
     <label for="performer">Performer:</label>
-    <!-- svelte-ignore a11y-autofocus -->
+    <!-- svelte-ignore a11y_autofocus -->
     <input type="text" name="performer" id="performer" autocomplete="off" autofocus={true} bind:value={performer} />
     <label for="title">Title:</label>
     <input type="text" name="title" id="title" autocomplete="off" bind:value={title} />
@@ -50,16 +49,16 @@
       {/each}
     </select>
     <label for="trackList">Tracklist:</label>
-    <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList} />
+    <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList}></textarea>
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help" tabindex="-1">Help</a></sup></label>
-    <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList} />
+    <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList}></textarea>
   </section>
   <section class="panel panel-right">
     <TimingWarning
       timingWarning={diagnostics?.timingWarning ?? 'none'}
       durationsConverted={diagnostics?.durationsConverted ?? false}
     />
-    <textarea id="cue" readonly value={cue} />
+    <textarea id="cue" readonly value={cue}></textarea>
   </section>
 </div>
 
