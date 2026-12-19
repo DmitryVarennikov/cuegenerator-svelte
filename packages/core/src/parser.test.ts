@@ -277,6 +277,9 @@ describe('Parser.parseTrackList an earlier time wins over a time at the end of t
 
 describe('Parser.parseTrackList brackets around a leading time', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['01. [00:00] Song', { performer: '', title: 'Song', time: '00:00:00' }],
+    ['01. [18:02] Artist - Title', { performer: 'Artist', title: 'Title', time: '18:02:00' }],
+    ['01. (00:00) Artist - Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
     ['[08:45] 03. 8 Ball', { performer: '', title: '8 Ball', time: '08:45:00' }],
     ['01.[18:02] Giuseppe', { performer: '', title: 'Giuseppe', time: '18:02:00' }],
     ['[05:00] Artist - Title', { performer: 'Artist', title: 'Title', time: '05:00:00' }],

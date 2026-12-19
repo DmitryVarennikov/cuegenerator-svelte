@@ -201,7 +201,8 @@ export class Parser {
     // a time in the first part of the line is the start time: the one at the end counts only when it is the only time
     const timeLead = helper.separateTime(performerTitle.performer || performerTitle.title);
     const rawTime = timeLead.time || trailingTime;
-    const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)));
+    // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
+    const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)).trim());
 
     const performer = performerTitle.performer ? lead : '';
     const title = performerTitle.performer ? performerTitle.title : lead;
