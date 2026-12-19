@@ -39,6 +39,20 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion)
   },
   test: {
-    include: ['src/**/*.{test,spec}.{js,ts}']
+    include: ['src/**/*.{test,spec}.{js,ts}'],
+    coverage: {
+      // `npm test` runs with coverage, so it fails below the floors; a partial run (a file, `-t`, watch) does not check
+      // them. Only the TypeScript modules are measured: the .svelte components are covered by the Playwright tests.
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.{test,spec}.ts'],
+      // the current coverage rounded down: v8 counts the same on every run, so any real drop fails. Raise them with it.
+      thresholds: {
+        statements: 97,
+        branches: 91,
+        functions: 96,
+        lines: 98
+      }
+    }
   }
 });
