@@ -6,7 +6,8 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 ## Node
 
-- Node 24, pinned in `.nvmrc` at the repo root: run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`); change them and `.nvmrc` together.
+- Node 24, pinned in `.nvmrc` at the repo root (`24.24`, the newest 24.x installed with nvm): run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`, which gives the newest 24.x); change them and `.nvmrc` together.
+- The floor is Node 24.12.0: firebase 13's `@firebase/*` packages declare `engines.node >=24.12.0`, so the root `package.json` declares it too, and the root `.npmrc` sets `engine-strict=true`: `npm ci` on an older Node fails with `EBADENGINE` instead of warning. A few optional dependencies of firebase-tools (`re2`, through `superstatic`) want 24.15 or later; below that npm skips them and still installs.
 - Node only builds and tests the site; the deployed site is static (SvelteKit `adapter-static` on Firebase Hosting).
 
 ## Deploys
@@ -62,7 +63,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 - All timing and parsing logic belongs in `packages/core`, with tests. The app only renders what core returns.
 - The API base URL comes from `apps/svelte/.env.*` (`VITE_API_BASE_URL`).
 - Firebase is initialised once, in `apps/svelte/src/firebase.ts`: `firebaseApp`, from the `VITE_APP_*` config in `.env.production`, and `undefined` without it (development and test builds). Every Firebase service (analytics in `src/services.ts`, ...) is created on that app; nothing else calls `initializeApp`, and nothing logs the config.
-- The Firebase web SDK is `firebase` 13, used only for Analytics (`initializeAnalytics`, `logEvent`); it ships in its own chunk of about 45 kB (15 kB gzip). Since 11.8 a `FirebaseApp`'s `automaticDataCollectionEnabled` defaults to `true`; only App Check and AI Logic read it.
+- The Firebase web SDK is `firebase` 13, used only for Analytics (`initializeAnalytics`, `logEvent`); it ships in its own chunk of about 45 kB (15 kB gzip). Since 11.8 a `FirebaseApp`'s `automaticDataCollectionEnabled` defaults to `true`; only App Check and AI Logic read it. Its packages need Node 24.12 or later (see "Node").
 
 ## Conventions
 
