@@ -7,5 +7,6 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .turbo
 test-results
+playwright-report
 *.local
 public/*

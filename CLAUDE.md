@@ -21,6 +21,8 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 
 - `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there (`jest --coverage`) fails below it. A partial run (`npx jest src/parser.test.ts`, `-t`, watch) skips coverage, so it does not trip the threshold.
 - `apps/svelte` uses vitest for unit tests and Playwright for end-to-end tests.
+- Types: `npm run check` at the root (turbo builds `packages/core` first: the app resolves core through its `build/`, so svelte-check run alone on a fresh checkout fails). `pre-deploy`, so CI and pre-push, runs it after the app build and before the tests: svelte-kit sync, `vite build` and the Playwright web server all rewrite `.svelte-kit/`, so these must not overlap.
+- A save of the same cue while its POST is in flight is skipped (double-click guard, `apps/svelte/src/save.ts`). An e2e test that saves twice must wait until the first POST has settled; when nothing on the page shows that, retry the save (`expect(...).toPass()`).
 
 ## Where code goes
 

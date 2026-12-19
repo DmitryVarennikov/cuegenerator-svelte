@@ -175,10 +175,18 @@ test('saving the same cue again retries a failed POST', async ({ page }) => {
 
   failNextPosts = 1;
   await saveAndPost(page);
-  await expect(page.getByTitle('cues-counter')).toHaveText('42');
 
-  await saveAndPost(page);
+  // Nothing on the page shows that the failed POST has settled (the counter already read 42 from the page load), and
+  // a save of the same cue while its POST is in flight is skipped as a double click: save again until it is posted.
+  await expect(async () => {
+    await save(page);
+    expect(posts).toHaveLength(2);
+  }).toPass();
   await expect(page.getByTitle('cues-counter')).toHaveText('44');
+  expect(posts[1].postDataJSON()).toEqual(posts[0].postDataJSON());
+  // posted once accepted: saving it again posts nothing
+  await save(page);
+  await page.waitForTimeout(500);
   expect(posts).toHaveLength(2);
 });
 

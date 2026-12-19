@@ -3,15 +3,18 @@
   "pipeline": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".svelte-kit/**", ".vercel/**", "public/**"]
+      "outputs": [".svelte-kit/**", ".vercel/**", "public/**", "build/**"]
     },
     "lint": {},
+    "check": {
+      "dependsOn": ["^build", "build"]
+    },
     "format": {},
     "test": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build", "check"]
     },
     "pre-deploy": {
-      "dependsOn": ["lint", "test"]
+      "dependsOn": ["lint", "check", "test"]
     },
     "dev": {
       "cache": false,
