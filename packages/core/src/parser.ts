@@ -41,6 +41,7 @@ export class ParserHelper {
   /**
    * Take a time off the end of the line: "Title 3:30", "Title (3:30)", "Title [1:03:30]", "Title - 3:30".
    * The brackets and a separator left dangling in front of the time go together with it.
+   * `bracketed` tells "Title (3:30)" and "Title [3:30]" apart from "Title 3:30".
    */
   separateTrailingTime(value: string) {
     const line = value.trim();
@@ -51,7 +52,7 @@ export class ParserHelper {
     const before = matches ? line.slice(0, matches.index) : '';
     // a bare time has to stand apart from the word before it
     if (!matches || (matches[3] && /\S$/.test(before))) {
-      return { time: '', residue: line };
+      return { time: '', residue: line, bracketed: false };
     }
 
     let residue = before.trim();
@@ -62,6 +63,7 @@ export class ParserHelper {
     return {
       time: matches[1] || matches[2] || matches[3],
       residue,
+      bracketed: !matches[3],
     };
   }
 
@@ -202,7 +204,8 @@ export class Parser {
 
   /**
    * Same as parseTrackList, but also tells whether a line had a time at all
-   * (a line without one gets "00:00:00" just like a line at 0:00).
+   * (a line without one gets "00:00:00" just like a line at 0:00)
+   * and whether that time was a bracketed one at the end of the line ("Title (4:38)").
    */
   parseTracks(value: string): ParsedTrackList {
     const trackList: ParsedTrackList = [];
@@ -221,6 +224,7 @@ export class Parser {
     const { helper } = this;
     let rest = row;
     let trailingTime = '';
+    let trailingInBrackets = false;
 
     // a time at the start of the line has precedence over a time at its end
     if (!helper.startsWithTime(row)) {
@@ -228,6 +232,7 @@ export class Parser {
       // a range "0:00 - 4:38" ends in two times: the first one is where the track starts
       const range = helper.separateTrailingTime(trailing.residue);
       trailingTime = range.time || trailing.time;
+      trailingInBrackets = !range.time && trailing.bracketed;
       rest = range.time ? range.residue : trailing.residue;
     }
 
@@ -270,6 +275,8 @@ export class Parser {
       title: helper.replaceDoubleQuotes(title),
       time: helper.castTime(rawTime),
       hasTime: rawTime !== '',
+      // only when the bracketed time at the end is the one in use: "#1 00:00 Song (4:38)" starts at 00:00
+      timeInBrackets: !timeLead.time && trailingInBrackets,
     };
   }
 

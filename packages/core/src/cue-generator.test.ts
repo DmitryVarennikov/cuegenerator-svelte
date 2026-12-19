@@ -119,3 +119,119 @@ describe('CueGenerator.create', () => {
     expect(cue).not.toContain('02:00:00');
   });
 });
+
+describe('CueGenerator.createWithDiagnostics', () => {
+  const generator = cueGeneratorFactory();
+  const props = (trackList: string, regionsList = '') => ({
+    performer: 'Global',
+    title: 'Album',
+    fileName: 'album.mp3',
+    fileType: 'MP3',
+    trackList,
+    regionsList,
+  });
+  const indexes = (cue: string) => cue.match(/INDEX 01 \S+/g)?.map((line) => line.slice('INDEX 01 '.length));
+
+  it('returns no cue and empty diagnostics when performer, title, file name and track list are empty', () => {
+    const actual = generator.createWithDiagnostics({
+      ...props('', '01:00:00'),
+      performer: '',
+      title: '',
+      fileName: '',
+    });
+    expect(actual).toStrictEqual({
+      cue: '',
+      diagnostics: { timingWarning: 'none', durationsConverted: false, timingsSource: 'none' },
+    });
+  });
+
+  it('create() returns the cue of createWithDiagnostics()', () => {
+    const input = props('A 4:11\nB 4:03\nC 3:32');
+    expect(generator.create(input)).toBe(generator.createWithDiagnostics(input).cue);
+  });
+
+  describe('track lengths are converted to start times', () => {
+    it('rule (a): pasted lengths that go backwards (C2.1)', () => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props('A 4:11\nB 4:03\nC 3:32\nD 3:58'));
+      expect(indexes(cue)).toStrictEqual(['00:00:00', '04:11:00', '08:14:00', '11:46:00']);
+      expect(cue).not.toContain('INDEX 00');
+      expect(cue).toContain('    TITLE "A"\n');
+      expect(diagnostics).toStrictEqual({
+        timingWarning: 'none',
+        durationsConverted: true,
+        timingsSource: 'tracklist',
+      });
+    });
+
+    it('rule (b): a bracketed time at the end of every line, even when increasing (C2.2)', () => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props('Artist - A (4:38)\nB [5:10]\nC (6:00)'));
+      expect(indexes(cue)).toStrictEqual(['00:00:00', '04:38:00', '09:48:00']);
+      expect(cue).toContain('    PERFORMER "Artist"\n    TITLE "A"\n');
+      expect(diagnostics).toStrictEqual({
+        timingWarning: 'none',
+        durationsConverted: true,
+        timingsSource: 'tracklist',
+      });
+    });
+  });
+
+  describe('nothing is converted otherwise (C2.3)', () => {
+    it.each([
+      ['an increasing list without brackets', 'A 4:11\nB 5:03\nC 7:32', ['04:11:00', '05:03:00', '07:32:00'], 'none'],
+      ['a list where a line has no time', 'A 4:11\nB\nC 3:32', ['04:11:00', '00:00:00', '03:32:00'], 'partial'],
+      [
+        'a list that resets to 0:00 (multi-disc)',
+        '0:00 A\n4:00 B\n0:00 C\n3:00 D',
+        ['00:00:00', '04:00:00', '00:00:00', '03:00:00'],
+        'partial',
+      ],
+      [
+        'a list with a value of 15:00 or more',
+        'A 4:11\nB 15:03\nC 3:32',
+        ['04:11:00', '15:03:00', '03:32:00'],
+        'backwards',
+      ],
+      ['a single bracketed line', 'A (4:38)', ['04:38:00'], 'none'],
+    ])('%s', (_, trackList, times, warning) => {
+      const input = props(trackList);
+      const { cue, diagnostics } = generator.createWithDiagnostics(input);
+      expect(indexes(cue)).toStrictEqual(times);
+      expect(diagnostics).toStrictEqual({
+        timingWarning: warning,
+        durationsConverted: false,
+        timingsSource: 'tracklist',
+      });
+    });
+
+    it.each([
+      ['lengths', 'A 4:11\nB 4:03\nC 3:32'],
+      ['bracketed lengths', 'A (4:11)\nB (4:03)\nC (3:32)'],
+    ])('%s when the Timings box has entries', (_, trackList) => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props(trackList, '00:00:00\n05:00:00\n09:00:00'));
+      expect(indexes(cue)).toStrictEqual(['00:00:00', '05:00:00', '09:00:00']);
+      expect(diagnostics).toStrictEqual({
+        timingWarning: 'none',
+        durationsConverted: false,
+        timingsSource: 'timingsBox',
+      });
+    });
+  });
+
+  describe('diagnostics (C2.5)', () => {
+    it.each([
+      ['none: no times anywhere', 'A\nB\nC', '', 'missing', 'none'],
+      ['none: a single track without a time', 'A', '', 'none', 'none'],
+      ['tracklist: one line with a time', 'A\nB 3:00', '', 'none', 'tracklist'],
+      ['tracklist: a line at 0:00 counts as a time', '0:00 A\nB', '', 'missing', 'tracklist'],
+      ['tracklist: backwards start times', '0:00 A\n5:00 B\n3:00 C', '', 'backwards', 'tracklist'],
+      ['tracklist: increasing start times', '0:00 A\n5:00 B\n9:00 C', '', 'none', 'tracklist'],
+      ['timingsBox: overrides every track', 'A\nB', '00:00:00\n05:00:00', 'none', 'timingsBox'],
+      ['timingsBox: fewer entries than tracks', 'A\nB\nC', '00:00:00\n05:00:00', 'partial', 'timingsBox'],
+      ['timingsBox: all entries at 0', '0:00 A\n3:00 B', '00:00:00\n00:00:00', 'missing', 'timingsBox'],
+      ['timingsBox: backwards entries', 'A\nB', '05:00:00\n03:00:00', 'backwards', 'timingsBox'],
+    ])('%s', (_, trackList, regionsList, timingWarning, timingsSource) => {
+      const { diagnostics } = generator.createWithDiagnostics(props(trackList, regionsList));
+      expect(diagnostics).toStrictEqual({ timingWarning, durationsConverted: false, timingsSource });
+    });
+  });
+});
