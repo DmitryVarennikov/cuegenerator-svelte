@@ -16,6 +16,9 @@ const core = 'packages/core';
 export default defineConfig([
   {
     ignores: [
+      // left over from the old build/turbo setup: an old checkout may still have them
+      '**/.turbo/',
+      `${core}/build/`,
       `${app}/.svelte-kit/`,
       `${app}/public/`,
       `${app}/test-results/`,

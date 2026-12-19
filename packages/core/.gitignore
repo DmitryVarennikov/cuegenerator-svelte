@@ -1,2 +1,5 @@
+# left over from the old build/turbo setup: an old checkout may still have them
+.turbo
+/build
 node_modules
 coverage/
