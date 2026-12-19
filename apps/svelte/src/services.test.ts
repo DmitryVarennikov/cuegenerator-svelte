@@ -48,6 +48,7 @@ describe('ApiService', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -145,6 +146,50 @@ describe('ApiService', () => {
     expect(await api.postCounter(payload)).toBeUndefined();
     expect(await api.getCounter()).toBeUndefined();
     expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api/counter token-1']);
+  });
+
+  it('with an empty base (the default), calls the API on the same origin with relative URLs', async () => {
+    stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
+    const api = new ApiService('');
+
+    await api.getCounter();
+    await api.postCounter(payload);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api', '/api/counter', '/api/counter']);
+  });
+
+  it('without a configured base (VITE_API_BASE_URL unset), calls relative URLs', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', undefined);
+    stubApi([ok({ counter: 42 })]);
+
+    await new ApiService().getCounter();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api', '/api/counter']);
+  });
+
+  it('takes the base from VITE_API_BASE_URL', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test');
+    stubApi([ok({ counter: 42 })]);
+
+    await new ApiService().getCounter();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      'https://api.example.test/api',
+      'https://api.example.test/api/counter'
+    ]);
+  });
+
+  it('with a base URL, calls the API on that origin, with or without a trailing slash', async () => {
+    for (const base of ['https://api.example.test', 'https://api.example.test/']) {
+      stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
+      const api = new ApiService(base);
+
+      await api.getCounter();
+      await api.postCounter(payload);
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+        'https://api.example.test/api',
+        'https://api.example.test/api/counter',
+        'https://api.example.test/api/counter'
+      ]);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('a failed token fetch is not kept: the next call fetches the token again', async () => {

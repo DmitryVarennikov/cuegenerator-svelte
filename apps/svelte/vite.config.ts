@@ -9,6 +9,12 @@ const appVersion = resolveAppVersion(process.env.GITHUB_SHA, () =>
   execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString()
 );
 
+// The deployed "api" Cloud Function (2nd gen, us-central1). In production Firebase Hosting rewrites /api and /api/** to it
+// (firebase.json); in `vite dev` this proxy does the same, so the app calls /api on its own origin everywhere.
+const apiOrigin = 'https://us-central1-cuegenerator.cloudfunctions.net';
+// /api, /api/... and /api?...: not /api-something. The path is forwarded unchanged; the function serves /api/counter.
+const apiPath = '^/api(?:/|\\?|$)';
+
 export default defineConfig({
   plugins: [
     sveltekit({
@@ -21,6 +27,14 @@ export default defineConfig({
       adapter: adapter({ pages: 'public', assets: 'public', precompress: false })
     })
   ],
+  server: {
+    proxy: { [apiPath]: { target: apiOrigin, changeOrigin: true } }
+  },
+  preview: {
+    // `vite preview` would inherit server.proxy: it serves only the Playwright tests, which must never reach the real
+    // API (they stub /api with page.route), so the preview server proxies nothing
+    proxy: {}
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion)
   },
