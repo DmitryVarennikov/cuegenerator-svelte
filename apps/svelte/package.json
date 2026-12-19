@@ -34,6 +34,6 @@
   },
   "dependencies": {
     "@cuegenerator-v2/core": "^1.0.0",
-    "firebase": "^10.4.0"
+    "firebase": "^13.5.1"
   }
 }
