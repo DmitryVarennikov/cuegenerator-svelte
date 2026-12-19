@@ -155,8 +155,15 @@ export class ParserHelper {
     return castTime;
   }
 
-  cleanOffTime(value: string) {
-    const pattern = /^(?:\]? )?(?:\d{2}\)?\.? )?(.*)$/i;
+  /**
+   * Take a bracket left over from a time and a track number off the start of the value:
+   * "] 01. Song", "08) Song", "01 — Artist" (-> "— Artist").
+   * A bare number ("04 Song") is taken only with `bareNumbering`: on its own it may be part of a name ("50 Cent").
+   */
+  cleanOffTime(value: string, bareNumbering = false) {
+    const pattern = bareNumbering
+      ? /^(?:\]? )?(?:\d{2}(?:\)\.?|\.) |\d{2} (?=[-—–―] )|\d{1,3} )?(.*)$/
+      : /^(?:\]? )?(?:\d{2}(?:\)\.?|\.) |\d{2} (?=[-—–―] ))?(.*)$/;
     const matches = value.match(pattern);
 
     if (matches && matches[1]) {
@@ -164,6 +171,44 @@ export class ParserHelper {
     }
 
     return value;
+  }
+
+  /**
+   * The number the value opens with when only a space follows it, as written ("04"),
+   * the one `cleanOffTime` takes with `bareNumbering`
+   */
+  leadingBareNumber(value: string): string | undefined {
+    const matches = value.match(/^(?:\]? )?(\d{1,3}) (?![-—–―] )./);
+    return matches ? matches[1] : undefined;
+  }
+
+  /**
+   * For each track line, whether the bare number it opens with (see `leadingBareNumber`; `undefined` for none)
+   * is its track number: a zero-padded one ("01", "007") always, any other only in a numbered tracklist.
+   * The paste is a numbered tracklist when both
+   * - at least 75% of its lines, and at least 2, open with a bare number, and
+   * - at least 2/3 of those numbers, in line order, are in sequence: 1 to 3 above the last number in sequence
+   *   (a skipped track or two), or a restart at 0 or 1 (disc 2). Until there is one, a number is in sequence
+   *   when the next number is 1 to 3 above it. One out of sequence ("50 Cent" in a list) is passed over.
+   * Otherwise the number is part of the name: "50 Cent - …", "0:00 2 Unlimited - …\n3:00 Eminem - …".
+   */
+  trackNumbering(numbers: Array<string | undefined>): boolean[] {
+    const written = numbers.filter((n): n is string => n !== undefined).map((n) => parseInt(n, 10));
+    const stepsUp = (from: number, to: number) => to - from >= 1 && to - from <= 3;
+
+    let last: number | undefined;
+    let inSequence = 0;
+    written.forEach((n, i) => {
+      const fits = last === undefined ? stepsUp(n, written[i + 1]) : n <= 1 || stepsUp(last, n);
+      if (fits) {
+        last = n;
+        inSequence += 1;
+      }
+    });
+
+    const covering = written.length >= 2 && written.length * 4 >= numbers.length * 3;
+    const numbered = covering && inSequence * 3 >= written.length * 2;
+    return numbers.map((n) => n !== undefined && (numbered || /^0\d/.test(n)));
   }
 
   removeEmptyBrackets(value: string) {
@@ -208,18 +253,30 @@ export class Parser {
    * and whether that time was a bracketed one at the end of the line ("Title (4:38)").
    */
   parseTracks(value: string): ParsedTrackList {
-    const trackList: ParsedTrackList = [];
+    const { helper } = this;
+    const lines = value
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((row) => row.length)
+      .map((row) => this.parseTrackLine(row));
 
-    for (const line of value.split('\n')) {
-      const row = line.trim();
-      if (!row.length) continue;
+    // "01 Artist - Title": a bare number in front is the track number when zero-padded or in a numbered tracklist,
+    // otherwise it belongs to the name ("50 Cent - In Da Club")
+    const bareNumbering = helper.trackNumbering(lines.map(({ lead }) => helper.leadingBareNumber(lead)));
 
-      trackList.push({ track: trackList.length + 1, ...this.parseTrackLine(row) });
-    }
-
-    return trackList;
+    return lines.map(({ lead, titleRest, hasPerformer, ...line }, i) => {
+      // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
+      const name = helper.removeNumbering(helper.cleanOffTime(lead, bareNumbering[i]).trim());
+      return {
+        track: i + 1,
+        performer: helper.replaceDoubleQuotes(hasPerformer ? name : ''),
+        title: helper.replaceDoubleQuotes(hasPerformer ? titleRest : name),
+        ...line,
+      };
+    });
   }
 
+  /** One line, short of taking the numbering off the start of `lead`: that depends on the other lines */
   private parseTrackLine(row: string) {
     const { helper } = this;
     let rest = row;
@@ -264,15 +321,12 @@ export class Parser {
     }
 
     const rawTime = startTime || trailingTime;
-    // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
-    const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)).trim());
-
-    const performer = performerTitle.performer ? lead : '';
-    const title = performerTitle.performer ? titleRest : lead;
 
     return {
-      performer: helper.replaceDoubleQuotes(performer),
-      title: helper.replaceDoubleQuotes(title),
+      // the performer, or the title when the line has no separator
+      lead: helper.removeEmptyBrackets(timeLead.residue),
+      titleRest,
+      hasPerformer: performerTitle.performer !== '',
       time: helper.castTime(rawTime),
       hasTime: rawTime !== '',
       // only when the bracketed time at the end is the one in use: "#1 00:00 Song (4:38)" starts at 00:00

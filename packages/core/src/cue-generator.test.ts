@@ -15,7 +15,7 @@ describe('cueFactory', () => {
       title: 'We Are Chaos',
       fileName: 'we-are-chaos.mp3',
       fileType: 'mp3',
-      trackList: '01 Red Black and Blue',
+      trackList: '01. Red Black and Blue',
       regionsList: '',
     });
 

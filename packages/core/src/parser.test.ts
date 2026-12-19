@@ -32,7 +32,7 @@ describe('Parser', () => {
       {
         performer: 'Bobina',
         time: '02:41:00',
-        title: `Miami 'Echoes'`,
+        title: "Miami 'Echoes'",
         track: 1,
       },
     ];
@@ -47,7 +47,7 @@ describe('Parser', () => {
       {
         performer: '',
         time: '02:41:00',
-        title: `Miami 'Echoes'`,
+        title: "Miami 'Echoes'",
         track: 1,
       },
     ];
@@ -98,9 +98,9 @@ describe('ParserHelper', () => {
     expect(actual).toBe(expected);
   });
   test('replaceDoubleQuotes', () => {
-    const value = `Elements (EDX "5un5hine" Remix)`;
+    const value = 'Elements (EDX "5un5hine" Remix)';
     const actual = parserHelper.replaceDoubleQuotes(value);
-    const expected = `Elements (EDX '5un5hine' Remix)`;
+    const expected = "Elements (EDX '5un5hine' Remix)";
     expect(actual).toBe(expected);
   });
   test('separateTime', () => {
@@ -158,7 +158,9 @@ describe('ParserHelper', () => {
     const performers: { [key: string]: string } = {
       '] Giuseppe': 'Giuseppe',
       '02. Space Manoeuvres': 'Space Manoeuvres',
-      '04 Mr. Fluff': 'Mr. Fluff',
+      // a bare number only with bareNumbering, below
+      '04 Mr. Fluff': '04 Mr. Fluff',
+      '01 — Artist': '— Artist',
       'CJ Bolland': 'CJ Bolland',
       '08) CJ Bolland': 'CJ Bolland',
       '] 03. 8 Ball': '8 Ball',
@@ -168,6 +170,9 @@ describe('ParserHelper', () => {
       const expected = performers[key];
       expect(actual).toBe(expected);
     });
+    expect(parserHelper.cleanOffTime('04 Mr. Fluff', true)).toBe('Mr. Fluff');
+    expect(parserHelper.cleanOffTime('] 4 Mr. Fluff', true)).toBe('Mr. Fluff');
+    expect(parserHelper.cleanOffTime('01. 50 Cent', true)).toBe('50 Cent');
   });
   test('castTime', () => {
     const times: { [key: string]: string } = {
@@ -193,6 +198,7 @@ describe('ParserHelper', () => {
 describe('Parser.parseTrackList characterization (behaviour kept as is)', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
     ['10:57 02. Space Manoeuvres', { performer: '', title: 'Space Manoeuvres', time: '10:57:00' }],
+    // a zero-padded bare number is the track number even on a line of its own: see 'a bare leading number'
     ['04 Mr. Fluff', { performer: '', title: 'Mr. Fluff', time: '00:00:00' }],
     ['9999:53 T.O.M', { performer: '', title: 'T.O.M', time: '9999:53:00' }],
     ['999:02:28 Mossy', { performer: '', title: 'Mossy', time: '59942:28:00' }],
@@ -383,6 +389,34 @@ describe('Parser.parseTrackList a time alone in brackets inside the title', () =
   });
 });
 
+// a bare time inside the title is part of it ("Live At The 9:30 Club", "2:00 AM Mix"), whatever the separator
+describe('Parser.parseTrackList a bare time inside the title', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['Artist – Live At The 9:30 Club', { performer: 'Artist', title: 'Live At The 9:30 Club', time: '00:00:00' }],
+    ['Artist – Title 2:00 AM Mix', { performer: 'Artist', title: 'Title 2:00 AM Mix', time: '00:00:00' }],
+    ['Artist – Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    ['Artist ― Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    ['Artist – Title 1:02:30 Remix', { performer: 'Artist', title: 'Title 1:02:30 Remix', time: '00:00:00' }],
+    ['Artist - Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    ['Artist — Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    // a time alone in brackets in the title, or at the end of the line, is still the start time
+    ['Artist – Title 9:30 Remix (05:00)', { performer: 'Artist', title: 'Title 9:30 Remix', time: '05:00:00' }],
+    [
+      'Artist – Title (05:00) Remix 9:30 Edit',
+      { performer: 'Artist', title: 'Title Remix 9:30 Edit', time: '05:00:00' },
+    ],
+    ['Artist – Title 9:30 Remix 4:38', { performer: 'Artist', title: 'Title 9:30 Remix', time: '04:38:00' }],
+    // a time opening the title is read as the start time right after the separator, as on main and before it
+    ['Jay-Z – 4:44 (Live)', { performer: 'Jay-Z', title: '(Live)', time: '04:44:00' }],
+    // and a time that makes the whole title is a time at the end of the line, as on main and before it
+    ['Artist – 4:44', { performer: '', title: 'Artist', time: '04:44:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
 describe('Parser.parseTrackList leading numbering', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
     ['1. Song', { performer: '', title: 'Song', time: '00:00:00' }],
@@ -393,10 +427,229 @@ describe('Parser.parseTrackList leading numbering', () => {
     ['1. Artist - Song 3:30', { performer: 'Artist', title: 'Song', time: '03:30:00' }],
     ['1.5 Song', { performer: '', title: '1.5 Song', time: '00:00:00' }],
     ['808 State - Pacific', { performer: '808 State', title: 'Pacific', time: '00:00:00' }],
+    // numbering with punctuation goes whether or not the other lines are numbered
+    ['01. Artist - Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    ['01) Artist - Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    ['01). Artist - Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    ['50. Cent - In Da Club', { performer: 'Cent', title: 'In Da Club', time: '00:00:00' }],
+    ['2Pac - Changes', { performer: '2Pac', title: 'Changes', time: '00:00:00' }],
+    ['Blink-182 - All The Small Things', { performer: 'Blink-182', title: 'All The Small Things', time: '00:00:00' }],
   ];
   test.each(cases)('%s', (line, expected) => {
     const [actual] = parser.parseTrackList(line);
     expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
+// A zero-padded bare number ("01 ") always comes off its own line.
+// A paste is a numbered tracklist when at least 75% of its lines, and at least 2, open with a bare number
+// and at least 2/3 of those numbers are in sequence: 1 to 3 above the last one in sequence, or a restart at 0 or 1.
+// Then one bare number comes off every line that has one; otherwise only zero-padded ones do ("50 Cent - In Da Club")
+describe('Parser.parseTrackList a bare leading number', () => {
+  const performersAndTitles = (value: string) =>
+    parser.parseTrackList(value).map(({ performer, title }) => [performer, title]);
+  const performers = (value: string) => parser.parseTrackList(value).map(({ performer }) => performer);
+  const padded = (n: number) => String(n).padStart(2, '0');
+
+  test('belongs to the performer on a line of its own', () => {
+    expect(performersAndTitles('50 Cent - In Da Club')).toStrictEqual([['50 Cent', 'In Da Club']]);
+  });
+
+  test('belongs to the performer in a list where most lines have no number', () => {
+    expect(performers('50 Cent - X\nEminem - Y\nDr. Dre - Z')).toStrictEqual(['50 Cent', 'Eminem', 'Dr. Dre']);
+  });
+
+  test('belongs to the performer when only 2 of 3 lines open with a number', () => {
+    const value = '0:00 2 Unlimited - No Limit\n3:00 Eminem - Lose Yourself\n6:00 3 Doors Down - Kryptonite';
+    expect(performers(value)).toStrictEqual(['2 Unlimited', 'Eminem', '3 Doors Down']);
+  });
+
+  // 3 of 4 lines open with a bare number, but 01, 50, 21 are not in sequence: only the zero-padded one comes off
+  test('belongs to the performer when the numbers are not in sequence, next to a zero-padded line', () => {
+    const value = '01 A - X\n50 Cent - Y\n21 Savage - Z\nEminem - W';
+    expect(performers(value)).toStrictEqual(['A', '50 Cent', '21 Savage', 'Eminem']);
+    expect(performers('01 A - X\n50 Cent - Y')).toStrictEqual(['A', '50 Cent']);
+  });
+
+  test('is taken off when zero-padded, even on a line of its own', () => {
+    expect(performersAndTitles('01 Intro')).toStrictEqual([['', 'Intro']]);
+    expect(performersAndTitles('01 Song')).toStrictEqual([['', 'Song']]);
+  });
+
+  test.each([
+    ['on two lines', '01 Artist A - Title A\n02 Artist B - Title B', ['Artist A', 'Artist B']],
+    ['with a gap', '01 A - X\n02 B - Y\n04 C - Z', ['A', 'B', 'C']],
+  ])('is taken off a zero-padded list %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  const letters = 'ABCDEFGHIJK'.split('');
+  test.each([
+    ['09 and 10', '09 A - X\n10 B - Y', ['A', 'B']],
+    ['01 to 11', letters.map((letter, i) => `${padded(i + 1)} ${letter} - X`).join('\n'), letters],
+    ['08 to 11', '08 A - X\n09 B - X\n10 C - X\n11 D - X', ['A', 'B', 'C', 'D']],
+  ])('is taken off the 10+ numbers of a zero-padded list, %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  test('is taken off the 10+ numbers of a zero-padded list of titles', () => {
+    expect(performersAndTitles('09 A\n10 B')).toStrictEqual([
+      ['', 'A'],
+      ['', 'B'],
+    ]);
+  });
+
+  test('is taken off a list that starts again (two discs)', () => {
+    const disc1 = 'ABCDEFGHIJKL'.split('');
+    const disc2 = 'MNOPQRSTUV'.split('');
+    const value = [
+      ...disc1.map((p, i) => `${padded(i + 1)} ${p} - X`),
+      ...disc2.map((p, i) => `${padded(i + 1)} ${p} - X`),
+    ];
+    expect(performers(value.join('\n'))).toStrictEqual([...disc1, ...disc2]);
+  });
+
+  test('takes only one number off: the second belongs to the name', () => {
+    expect(performersAndTitles('05 21 Savage - X\n06 B - Y')).toStrictEqual([
+      ['21 Savage', 'X'],
+      ['B', 'Y'],
+    ]);
+  });
+
+  test('keeps "50 Cent" whole in a zero-padded list', () => {
+    expect(performersAndTitles('01 A - X\n02 50 Cent - Y')).toStrictEqual([
+      ['A', 'X'],
+      ['50 Cent', 'Y'],
+    ]);
+  });
+
+  // accepted: a line without a track number inside a numbered list is unusual, so its bare number is taken as one
+  // 50 is out of sequence, but 3 of 4 numbers are in it, and 13 counts on from 11
+  test('is taken off a stray unnumbered line in a numbered list too', () => {
+    expect(performers('10 A - X\n11 B - Y\n50 Cent - Z\n13 D - W')).toStrictEqual(['A', 'B', 'Cent', 'D']);
+    expect(performers('1 Giant Leap - X\n2 Unlimited - Y\n50 Cent - Z')).toStrictEqual([
+      'Giant Leap',
+      'Unlimited',
+      'Cent',
+    ]);
+  });
+
+  test.each([
+    // 1, 2 in sequence, 6 not: 2 of 3
+    ['jumping once', '1 A - X\n2 B - Y\n6 C - Z', ['A', 'B', 'C']],
+    // the first 1 is not followed by a number above it; the second 1 starts the sequence: 2 of 3
+    ['repeated', '1 A - X\n1 B - Y\n2 C - Z', ['A', 'B', 'C']],
+  ])('is taken off when 2/3 of the numbers are in sequence: %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  test.each([
+    // none in sequence: only the zero-padded 09 comes off
+    ['decreasing', '10 A - X\n09 B - Y', ['10 A', 'B']],
+    ['decreasing, not padded', '3 A - X\n2 B - Y\n1 C - Z', ['3 A', '2 B', '1 C']],
+    ['jumping', '50 Cent - In Da Club\n2 Unlimited - No Limit', ['50 Cent', '2 Unlimited']],
+  ])('stays when the numbers are not in sequence: %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  test('is taken off a zero-padded list stepping up by 3', () => {
+    expect(performersAndTitles('01 A\n02 B\n05 C')).toStrictEqual([
+      ['', 'A'],
+      ['', 'B'],
+      ['', 'C'],
+    ]);
+  });
+
+  test.each([
+    [
+      'starting at 7',
+      '7 Artist A - Title A\n8 Artist B - Title B\n9 Artist C - Title C',
+      ['Artist A', 'Artist B', 'Artist C'],
+    ],
+    [
+      'with a gap (disc 2)',
+      '13 Artist A - Title A\n14 Artist B - Title B\n16 Artist C - Title C',
+      ['Artist A', 'Artist B', 'Artist C'],
+    ],
+  ])('is taken off 3 increasing lines %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  test('is taken off the lines of a consecutively numbered list, and only the track number', () => {
+    const value = '1 Eminem - Lose Yourself\n2 Dr. Dre - Still D.R.E.\n3 50 Cent - In Da Club';
+    expect(performersAndTitles(value)).toStrictEqual([
+      ['Eminem', 'Lose Yourself'],
+      ['Dr. Dre', 'Still D.R.E.'],
+      ['50 Cent', 'In Da Club'],
+    ]);
+  });
+
+  test.each([
+    ['zero-padded', '01 Artist A - Title A\n02 Artist B - Title B\n03 Artist C - Title C'],
+    ['single-digit', '1 Artist A - Title A\n2 Artist B - Title B\n3 Artist C - Title C'],
+    ['from zero', '00 Artist A - Title A\n01 Artist B - Title B\n02 Artist C - Title C'],
+    ['before a start time', '01 00:00 Artist A - Title A\n02 04:30 Artist B - Title B\n03 09:10 Artist C - Title C'],
+    ['after a start time', '00:00 01 Artist A - Title A\n04:30 02 Artist B - Title B\n09:10 03 Artist C - Title C'],
+  ])('is taken off a %s list', (_, value) => {
+    expect(performersAndTitles(value).filter(([performer]) => performer)).toStrictEqual([
+      ['Artist A', 'Title A'],
+      ['Artist B', 'Title B'],
+      ['Artist C', 'Title C'],
+    ]);
+  });
+
+  test('is taken off a list with 2 headings among 10 tracks', () => {
+    const tracks = 'ABCDEFGHIJ'.split('').map((p, i) => `${i + 1} ${p} - X`);
+    const value = ['Side A', ...tracks.slice(0, 5), 'Side B', ...tracks.slice(5)].join('\n');
+    expect(performers(value)).toStrictEqual(['', 'A', 'B', 'C', 'D', 'E', '', 'F', 'G', 'H', 'I', 'J']);
+  });
+
+  // 3 of 5 lines open with a number: under 75%
+  test('stays when headings make up too many of the lines', () => {
+    const value = 'Side A\n1 Artist A - Title A\n2 Artist B - Title B\nSide B\n3 Artist C - Title C';
+    expect(performers(value)).toStrictEqual(['', '1 Artist A', '2 Artist B', '', '3 Artist C']);
+  });
+
+  test('is taken off a list of titles only', () => {
+    expect(performersAndTitles('1 Song One\n2 Song Two\n3 Song Three')).toStrictEqual([
+      ['', 'Song One'],
+      ['', 'Song Two'],
+      ['', 'Song Three'],
+    ]);
+  });
+
+  test('is taken off a list of 2 titles', () => {
+    expect(performersAndTitles('1 Song One\n2 Song Two')).toStrictEqual([
+      ['', 'Song One'],
+      ['', 'Song Two'],
+    ]);
+  });
+
+  test('is taken off 2 non-padded lines (disc 2)', () => {
+    expect(performers('13 A - X\n14 B - Y')).toStrictEqual(['A', 'B']);
+  });
+
+  // accepted trade-off: 2 of 2 lines open with a bare number, so the paste reads as numbered
+  test('is taken off names when both of 2 lines open with a number in sequence', () => {
+    expect(performers('1 Giant Leap - My Culture\n2 Unlimited - No Limit')).toStrictEqual(['Giant Leap', 'Unlimited']);
+  });
+
+  test('leaves numbering with punctuation to be taken off as before', () => {
+    const value = '01. 50 Cent - In Da Club\n02. 2Pac - Changes\n03. Blink-182 - All The Small Things';
+    expect(performersAndTitles(value)).toStrictEqual([
+      ['50 Cent', 'In Da Club'],
+      ['2Pac', 'Changes'],
+      ['Blink-182', 'All The Small Things'],
+    ]);
+  });
+
+  test('leaves "2Pac" and "Blink-182" alone in a numbered list', () => {
+    const value = '1 2Pac - Changes\n2 Blink-182 - All The Small Things\n3 50 Cent - In Da Club';
+    expect(performersAndTitles(value)).toStrictEqual([
+      ['2Pac', 'Changes'],
+      ['Blink-182', 'All The Small Things'],
+      ['50 Cent', 'In Da Club'],
+    ]);
   });
 });
 

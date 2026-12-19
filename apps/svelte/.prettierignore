@@ -3,6 +3,9 @@ node_modules
 /public
 /.svelte-kit
 /package
+# Playwright output
+/test-results
+/playwright-report
 .env
 .env.*
 !.env.example
