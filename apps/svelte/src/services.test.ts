@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { FirebaseApp } from 'firebase/app';
+import type { Analytics } from 'firebase/analytics';
 import { ApiService } from './services';
+
+// vitest 0.25 applies this to modules imported after vi.resetModules(), not to the static imports above
+vi.mock('firebase/analytics', () => ({ initializeAnalytics: vi.fn(), logEvent: vi.fn() }));
 
 type Reply = { status: number; body: unknown };
 const ok = (body: unknown): Reply => ({ status: 200, body });
@@ -154,5 +159,46 @@ describe('ApiService', () => {
     expect(await api.getCounter()).toBe(0);
     expect(await api.getCounter()).toBe(42);
     expect(calls).toEqual(['GET /api', 'GET /api/counter token-1']);
+  });
+});
+
+describe('AnalyticService', () => {
+  const app = { name: '[DEFAULT]' } as FirebaseApp;
+  const analytics = { app } as Analytics;
+  /** Imports AnalyticService afresh, so that it uses the mocked firebase/analytics. */
+  async function load() {
+    vi.resetModules();
+    const { initializeAnalytics, logEvent } = await import('firebase/analytics');
+    vi.mocked(initializeAnalytics).mockClear().mockReturnValue(analytics);
+    vi.mocked(logEvent).mockClear();
+    const { AnalyticService } = await import('./services');
+    return { AnalyticService, initializeAnalytics, logEvent };
+  }
+
+  it('initialises analytics on the given Firebase app and logs the events with their params', async () => {
+    const { AnalyticService, initializeAnalytics, logEvent } = await load();
+    const service = new AnalyticService(app);
+    expect(initializeAnalytics).toHaveBeenCalledOnce();
+    expect(initializeAnalytics).toHaveBeenCalledWith(app);
+
+    service.logCueFileSaved();
+    service.logPrevCueLoaded();
+    service.logTimingWarningShown('backwards');
+    expect(vi.mocked(logEvent).mock.calls).toEqual([
+      [analytics, 'cue_file_saved', undefined],
+      [analytics, 'prev_cue_loaded', undefined],
+      [analytics, 'timing_warning_shown', { warning_type: 'backwards' }]
+    ]);
+  });
+
+  it('without a Firebase app (no config), initialises nothing and logs nothing', async () => {
+    const { AnalyticService, initializeAnalytics, logEvent } = await load();
+    const service = new AnalyticService(undefined);
+    service.logCueFileSaved();
+    service.logPrevCueLoaded();
+    service.logTimingWarningShown('backwards');
+
+    expect(initializeAnalytics).not.toHaveBeenCalled();
+    expect(logEvent).not.toHaveBeenCalled();
   });
 });
