@@ -58,6 +58,35 @@ async function fakeAppCheck(page: Page) {
   return exchanges;
 }
 
+/** How many App Check tokens the SDK has stored in its IndexedDB (it writes the exchanged one there). */
+function storedAppCheckTokens(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<number>(resolve => {
+        const open = indexedDB.open('firebase-app-check-database');
+        // never create the database: the SDK creates its store only when it creates the database itself
+        open.onupgradeneeded = () => open.transaction?.abort();
+        open.onerror = () => resolve(0);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('firebase-app-check-store')) {
+            db.close();
+            return resolve(0);
+          }
+          const count = db.transaction('firebase-app-check-store').objectStore('firebase-app-check-store').count();
+          count.onsuccess = () => {
+            db.close();
+            resolve(count.result);
+          };
+          count.onerror = () => {
+            db.close();
+            resolve(0);
+          };
+        };
+      })
+  );
+}
+
 async function save(page: Page) {
   await page.getByLabel('Performer:').fill('Kreator');
   await page.getByLabel('Title:').fill('Outcast');
@@ -71,18 +100,22 @@ async function save(page: Page) {
   await expect(page.getByTitle('cues-counter')).toHaveText('43');
 }
 
-test('the API calls carry the App Check token when App Check answers', async ({ page }) => {
+test('the save carries the App Check token once App Check has answered', async ({ page }) => {
   await stubApi(page);
   const exchanges = await fakeAppCheck(page);
 
   await page.goto('/');
   await expect(page.getByTitle('cues-counter')).toHaveText('42');
+  // The page-load counter read waits 500 ms at most for the first token (reCAPTCHA script, IndexedDB, exchange): on a
+  // slow machine it goes without the header, so only check that it went out, and save once the SDK holds the token.
+  await expect.poll(() => exchanges.length).toBe(1);
+  // The exchange's request alone is not enough: if the read timed out, calls skip App Check until that attempt has
+  // settled, and the SDK settles it only once the token is stored in IndexedDB. Seeing it there means it has.
+  await expect.poll(() => storedAppCheckTokens(page)).toBe(1);
   await save(page);
 
-  expect(counterCalls.map(call => `${call.method()} ${call.headers()['x-firebase-appcheck']}`)).toEqual([
-    `GET ${fakeAppCheckToken}`,
-    `POST ${fakeAppCheckToken}`
-  ]);
+  expect(counterCalls.map(call => call.method())).toEqual(['GET', 'POST']);
+  expect(counterCalls[1].headers()['x-firebase-appcheck']).toBe(fakeAppCheckToken);
   // the token endpoint gets none
   expect(tokenCalls.map(call => call.headers()['x-firebase-appcheck'])).toEqual([undefined]);
   // one exchange, of the fake reCAPTCHA token: the save reused the SDK's token
