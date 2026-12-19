@@ -9,10 +9,12 @@ export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
  * The longest an API call waits for an App Check token before it goes without one. The first token of a page load
  * needs reCAPTCHA Enterprise's scripts (loaded when App Check starts), an attestation and the exchange with
  * content-firebaseappcheck.googleapis.com: usually well under a second, and it falls on the page-load counter read.
- * Later calls, saves included, get the token the SDK keeps (memory, then IndexedDB) at once, until it expires: with no
- * token listener the SDK does not refresh it ahead of time (`isTokenAutoRefreshEnabled` alone starts no refresher), so
- * the first call after its TTL exchanges a new one, within this timeout too. 1.5 s covers a slow first token without
- * holding a request back noticeably; the server only monitors App Check, so a request without the token loses nothing.
+ * After that the SDK keeps a fresh token in memory by itself: with `isTokenAutoRefreshEnabled` (and the app's
+ * `automaticDataCollectionEnabled`, true by default) `initializeAppCheck` registers an internal token listener, which
+ * starts the SDK's refresher. It exchanges a new token at about issue time + 50% of the TTL + 5 min (at the latest
+ * 5 min before expiry), in hidden tabs too, and pauses while offline. So later calls, saves included, get the token at
+ * once. 1.5 s covers a slow first token without holding a request back noticeably; the server only monitors App Check,
+ * so a request without the token loses nothing.
  */
 export const APP_CHECK_TOKEN_TIMEOUT_MS = 1500;
 
