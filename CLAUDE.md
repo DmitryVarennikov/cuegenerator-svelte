@@ -20,7 +20,7 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 ## Tests
 
 - `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there (`jest --coverage`) fails below it. A partial run (`npx jest src/parser.test.ts`, `-t`, watch) skips coverage, so it does not trip the threshold.
-- `apps/svelte` uses vitest for unit tests and Playwright for end-to-end tests.
+- `apps/svelte` uses vitest for unit tests and Playwright for end-to-end tests. In its vitest (0.25), `vi.mock` of a package does not reach the test file's static imports: import the code under test with `await import()` after `vi.resetModules()` (see `src/firebase.test.ts`).
 - Types: `npm run check` at the root (turbo builds `packages/core` first: the app resolves core through its `build/`, so svelte-check run alone on a fresh checkout fails). `pre-deploy`, so CI and pre-push, runs it after the app build and before the tests: svelte-kit sync, `vite build` and the Playwright web server all rewrite `.svelte-kit/`, so these must not overlap.
 - A save of the same cue while its POST is in flight is skipped (double-click guard, `apps/svelte/src/save.ts`). An e2e test that saves twice must wait until the first POST has settled; when nothing on the page shows that, retry the save (`expect(...).toPass()`).
 
@@ -28,6 +28,7 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 
 - All timing and parsing logic belongs in `packages/core`, with tests. The app only renders what core returns.
 - The API base URL comes from `apps/svelte/.env.*` (`VITE_API_BASE_URL`).
+- Firebase is initialised once, in `apps/svelte/src/firebase.ts`: `firebaseApp`, from the `VITE_APP_*` config in `.env.production`, and `undefined` without it (development and test builds). Every Firebase service (analytics in `src/services.ts`, ...) is created on that app; nothing else calls `initializeApp`, and nothing logs the config.
 
 ## Conventions
 
