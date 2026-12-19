@@ -32,8 +32,16 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
   - Focus: Svelte 5's `autofocus` only focuses when nothing else has focus, and after a click or Enter the load button has it, so `+page.svelte` focuses `#performer` itself after each remount (`tests/prev-cue.test.ts` checks both). The `autofocus` attribute still focuses Performer on page load.
   - Analytics: each load starts a new timing-warning tracker, so `timing_warning_shown` fires again on every load of a cue with a timing warning (on Svelte 4 it fired on the first load only).
 - TypeScript: the app declares 6 (SvelteKit 3 wants it), `packages/core` 5.9 (ts-jest 29 wants < 6). The root `node_modules` holds core's 5.9, and svelte-check, hoisted there, type-checks the app with it.
-- Prettier: the app is on Prettier 3 (prettier-plugin-svelte 3 needs it), `packages/core` still declares Prettier 2, so the pre-commit `npm run format` does not reformat core.
-- The root `devDependencies` on `picomatch` 4, `yaml` 2 and `@typescript-eslint/types` 8 only hoist the versions that optional peers (svelte-check's fdir, Vite, svelte's esrap) want, so `npm ls --all` passes; `overrides` cannot do it. They can go once nothing needs the old majors (jest's micromatch, eslint-plugin-svelte 2, typescript-eslint 5).
+
+## Lint and format
+
+- `npm run lint` at the root (turbo) runs each workspace's `lint`: `prettier --check . && eslint .`. Both are part of `pre-deploy`, so CI and pre-push fail on either.
+- ESLint 10 with one flat config for both workspaces, `eslint.config.mjs` at the root; there is no `.eslintrc*` or `.eslintignore` (ignores are in the config). ESLint looks the config up from each linted file's directory, so `eslint .` run in a workspace finds it. All ESLint packages are root `devDependencies`, since the config imports them from there. turbo's `globalDependencies` lists the config, so a change to it re-runs every lint.
+  - `apps/svelte` (`.js`, `.ts`, `.svelte`, tests and configs included): `@eslint/js` recommended, typescript-eslint recommended, eslint-plugin-svelte recommended (`.svelte` parsed in runes mode with the TypeScript parser). Plain `href="/..."` links are allowed (`no-navigation-without-resolve` with `ignoreLinks`): the site has no base path, and `resolve()` would prerender them as `./...`.
+  - `packages/core`: `@eslint/js` recommended, eslint-plugin-import-x (resolved with eslint-import-resolver-typescript against core's `tsconfig.json`) and typescript-eslint's adjustments of the core rules; `@typescript-eslint/no-unused-vars` only warns. No type-aware rules.
+  - eslint-config-prettier last, for both: Prettier owns formatting, quotes included.
+- Prettier 3 in both workspaces, each with its own config, as their styles differ: the app's `.prettierrc` (no trailing commas, `arrowParens: avoid`, prettier-plugin-svelte, so `.svelte` files are checked and formatted) and core's `.prettierrc.js` (Prettier 2's `trailingComma: es5`, kept explicitly). Prettier also skips what each workspace's `.gitignore` lists.
+- TypeScript: the app declares 6, `packages/core` 5.9 (see above); typescript-eslint parses both with the hoisted 5.9.
 
 ## Where code goes
 
