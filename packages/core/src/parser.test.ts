@@ -441,9 +441,10 @@ describe('Parser.parseTrackList leading numbering', () => {
   });
 });
 
-// A paste is a numbered tracklist when a line opens with a zero-padded bare number ("01 "),
-// or when at least half of its lines, and at least 2, open with a bare number ("1 ", "13 ").
-// Then one bare number comes off every line that has one; otherwise none does ("50 Cent - In Da Club")
+// A zero-padded bare number ("01 ") always comes off its own line.
+// A paste is a numbered tracklist when at least 75% of its lines, and at least 2, open with a bare number
+// and at least 2/3 of those numbers are in sequence: 1 to 3 above the last one in sequence, or a restart at 0 or 1.
+// Then one bare number comes off every line that has one; otherwise only zero-padded ones do ("50 Cent - In Da Club")
 describe('Parser.parseTrackList a bare leading number', () => {
   const performersAndTitles = (value: string) =>
     parser.parseTrackList(value).map(({ performer, title }) => [performer, title]);
@@ -456,6 +457,18 @@ describe('Parser.parseTrackList a bare leading number', () => {
 
   test('belongs to the performer in a list where most lines have no number', () => {
     expect(performers('50 Cent - X\nEminem - Y\nDr. Dre - Z')).toStrictEqual(['50 Cent', 'Eminem', 'Dr. Dre']);
+  });
+
+  test('belongs to the performer when only 2 of 3 lines open with a number', () => {
+    const value = '0:00 2 Unlimited - No Limit\n3:00 Eminem - Lose Yourself\n6:00 3 Doors Down - Kryptonite';
+    expect(performers(value)).toStrictEqual(['2 Unlimited', 'Eminem', '3 Doors Down']);
+  });
+
+  // 3 of 4 lines open with a bare number, but 01, 50, 21 are not in sequence: only the zero-padded one comes off
+  test('belongs to the performer when the numbers are not in sequence, next to a zero-padded line', () => {
+    const value = '01 A - X\n50 Cent - Y\n21 Savage - Z\nEminem - W';
+    expect(performers(value)).toStrictEqual(['A', '50 Cent', '21 Savage', 'Eminem']);
+    expect(performers('01 A - X\n50 Cent - Y')).toStrictEqual(['A', '50 Cent']);
   });
 
   test('is taken off when zero-padded, even on a line of its own', () => {
@@ -511,9 +524,9 @@ describe('Parser.parseTrackList a bare leading number', () => {
   });
 
   // accepted: a line without a track number inside a numbered list is unusual, so its bare number is taken as one
+  // 50 is out of sequence, but 3 of 4 numbers are in it, and 13 counts on from 11
   test('is taken off a stray unnumbered line in a numbered list too', () => {
     expect(performers('10 A - X\n11 B - Y\n50 Cent - Z\n13 D - W')).toStrictEqual(['A', 'B', 'Cent', 'D']);
-    expect(performers('01 A - X\n50 Cent - Y')).toStrictEqual(['A', 'Cent']);
     expect(performers('1 Giant Leap - X\n2 Unlimited - Y\n50 Cent - Z')).toStrictEqual([
       'Giant Leap',
       'Unlimited',
@@ -522,11 +535,20 @@ describe('Parser.parseTrackList a bare leading number', () => {
   });
 
   test.each([
-    ['decreasing', '10 A - X\n09 B - Y', ['A', 'B']],
-    ['jumping', '1 A - X\n2 B - Y\n6 C - Z', ['A', 'B', 'C']],
-    ['decreasing, not padded', '3 A - X\n2 B - Y\n1 C - Z', ['A', 'B', 'C']],
+    // 1, 2 in sequence, 6 not: 2 of 3
+    ['jumping once', '1 A - X\n2 B - Y\n6 C - Z', ['A', 'B', 'C']],
+    // the first 1 is not followed by a number above it; the second 1 starts the sequence: 2 of 3
     ['repeated', '1 A - X\n1 B - Y\n2 C - Z', ['A', 'B', 'C']],
-  ])('is taken off whatever order the numbers come in: %s', (_, value, expected) => {
+  ])('is taken off when 2/3 of the numbers are in sequence: %s', (_, value, expected) => {
+    expect(performers(value)).toStrictEqual(expected);
+  });
+
+  test.each([
+    // none in sequence: only the zero-padded 09 comes off
+    ['decreasing', '10 A - X\n09 B - Y', ['10 A', 'B']],
+    ['decreasing, not padded', '3 A - X\n2 B - Y\n1 C - Z', ['3 A', '2 B', '1 C']],
+    ['jumping', '50 Cent - In Da Club\n2 Unlimited - No Limit', ['50 Cent', '2 Unlimited']],
+  ])('stays when the numbers are not in sequence: %s', (_, value, expected) => {
     expect(performers(value)).toStrictEqual(expected);
   });
 
@@ -566,7 +588,6 @@ describe('Parser.parseTrackList a bare leading number', () => {
     ['zero-padded', '01 Artist A - Title A\n02 Artist B - Title B\n03 Artist C - Title C'],
     ['single-digit', '1 Artist A - Title A\n2 Artist B - Title B\n3 Artist C - Title C'],
     ['from zero', '00 Artist A - Title A\n01 Artist B - Title B\n02 Artist C - Title C'],
-    ['with lines in between', 'Side A\n1 Artist A - Title A\n2 Artist B - Title B\nSide B\n3 Artist C - Title C'],
     ['before a start time', '01 00:00 Artist A - Title A\n02 04:30 Artist B - Title B\n03 09:10 Artist C - Title C'],
     ['after a start time', '00:00 01 Artist A - Title A\n04:30 02 Artist B - Title B\n09:10 03 Artist C - Title C'],
   ])('is taken off a %s list', (_, value) => {
@@ -575,6 +596,18 @@ describe('Parser.parseTrackList a bare leading number', () => {
       ['Artist B', 'Title B'],
       ['Artist C', 'Title C'],
     ]);
+  });
+
+  test('is taken off a list with 2 headings among 10 tracks', () => {
+    const tracks = 'ABCDEFGHIJ'.split('').map((p, i) => `${i + 1} ${p} - X`);
+    const value = ['Side A', ...tracks.slice(0, 5), 'Side B', ...tracks.slice(5)].join('\n');
+    expect(performers(value)).toStrictEqual(['', 'A', 'B', 'C', 'D', 'E', '', 'F', 'G', 'H', 'I', 'J']);
+  });
+
+  // 3 of 5 lines open with a number: under 75%
+  test('stays when headings make up too many of the lines', () => {
+    const value = 'Side A\n1 Artist A - Title A\n2 Artist B - Title B\nSide B\n3 Artist C - Title C';
+    expect(performers(value)).toStrictEqual(['', '1 Artist A', '2 Artist B', '', '3 Artist C']);
   });
 
   test('is taken off a list of titles only', () => {
@@ -597,11 +630,8 @@ describe('Parser.parseTrackList a bare leading number', () => {
   });
 
   // accepted trade-off: 2 of 2 lines open with a bare number, so the paste reads as numbered
-  test.each([
-    ['1 Giant Leap - My Culture\n2 Unlimited - No Limit', ['Giant Leap', 'Unlimited']],
-    ['50 Cent - In Da Club\n2 Unlimited - No Limit', ['Cent', 'Unlimited']],
-  ])('is taken off names when every one of 2 lines opens with a number: %s', (value, expected) => {
-    expect(performers(value)).toStrictEqual(expected);
+  test('is taken off names when both of 2 lines open with a number in sequence', () => {
+    expect(performers('1 Giant Leap - My Culture\n2 Unlimited - No Limit')).toStrictEqual(['Giant Leap', 'Unlimited']);
   });
 
   test('leaves numbering with punctuation to be taken off as before', () => {

@@ -183,14 +183,32 @@ export class ParserHelper {
   }
 
   /**
-   * Whether the paste is a numbered tracklist, given the bare number each track line opens with
-   * (see `leadingBareNumber`; `undefined` for none): when one of them is zero-padded ("01", "007"),
-   * or when at least half of the lines, and at least 2, open with one.
-   * Then the bare number opening a line is its track number; otherwise it is part of the name ("50 Cent - …").
+   * For each track line, whether the bare number it opens with (see `leadingBareNumber`; `undefined` for none)
+   * is its track number: a zero-padded one ("01", "007") always, any other only in a numbered tracklist.
+   * The paste is a numbered tracklist when both
+   * - at least 75% of its lines, and at least 2, open with a bare number, and
+   * - at least 2/3 of those numbers, in line order, are in sequence: 1 to 3 above the last number in sequence
+   *   (a skipped track or two), or a restart at 0 or 1 (disc 2). Until there is one, a number is in sequence
+   *   when the next number is 1 to 3 above it. One out of sequence ("50 Cent" in a list) is passed over.
+   * Otherwise the number is part of the name: "50 Cent - …", "0:00 2 Unlimited - …\n3:00 Eminem - …".
    */
-  numberedTracklist(numbers: Array<string | undefined>): boolean {
-    const written = numbers.filter((n): n is string => n !== undefined);
-    return written.some((n) => /^0\d/.test(n)) || (written.length >= 2 && written.length * 2 >= numbers.length);
+  trackNumbering(numbers: Array<string | undefined>): boolean[] {
+    const written = numbers.filter((n): n is string => n !== undefined).map((n) => parseInt(n, 10));
+    const stepsUp = (from: number, to: number) => to - from >= 1 && to - from <= 3;
+
+    let last: number | undefined;
+    let inSequence = 0;
+    written.forEach((n, i) => {
+      const fits = last === undefined ? stepsUp(n, written[i + 1]) : n <= 1 || stepsUp(last, n);
+      if (fits) {
+        last = n;
+        inSequence += 1;
+      }
+    });
+
+    const covering = written.length >= 2 && written.length * 4 >= numbers.length * 3;
+    const numbered = covering && inSequence * 3 >= written.length * 2;
+    return numbers.map((n) => n !== undefined && (numbered || /^0\d/.test(n)));
   }
 
   removeEmptyBrackets(value: string) {
@@ -242,14 +260,13 @@ export class Parser {
       .filter((row) => row.length)
       .map((row) => this.parseTrackLine(row));
 
-    // "01 Artist - Title": a bare number in front is the track number in a numbered tracklist,
+    // "01 Artist - Title": a bare number in front is the track number when zero-padded or in a numbered tracklist,
     // otherwise it belongs to the name ("50 Cent - In Da Club")
-    const bareNumbers = lines.map(({ lead }) => helper.leadingBareNumber(lead));
-    const numbered = helper.numberedTracklist(bareNumbers);
+    const bareNumbering = helper.trackNumbering(lines.map(({ lead }) => helper.leadingBareNumber(lead)));
 
     return lines.map(({ lead, titleRest, hasPerformer, ...line }, i) => {
       // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
-      const name = helper.removeNumbering(helper.cleanOffTime(lead, numbered && bareNumbers[i] !== undefined).trim());
+      const name = helper.removeNumbering(helper.cleanOffTime(lead, bareNumbering[i]).trim());
       return {
         track: i + 1,
         performer: helper.replaceDoubleQuotes(hasPerformer ? name : ''),
