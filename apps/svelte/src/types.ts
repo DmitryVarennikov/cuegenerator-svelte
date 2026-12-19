@@ -1,11 +1,5 @@
-// TODO(part 2): replace these placeholders with `CueDiagnostics` / `TimingWarning` from `@cuegenerator-v2/core`
-export type TimingWarning = 'none' | 'missing' | 'partial' | 'backwards';
-export type TimingsSource = 'tracklist' | 'timingsBox' | 'none';
-export type CueDiagnostics = {
-  timingWarning: TimingWarning;
-  durationsConverted: boolean;
-  timingsSource: TimingsSource;
-};
+import type { CueDiagnostics } from '@cuegenerator-v2/core';
+export type { CueDiagnostics, TimingWarning } from '@cuegenerator-v2/core';
 
 export type CueInputState = {
   performer: string;

@@ -16,14 +16,20 @@
   export let trackList = '';
   export let regionsList = '';
   let cue = '';
-  // TODO(part 2): set from `cueGenerator.createWithDiagnostics(...)` and keep in `cueStore`
-  let diagnostics: CueDiagnostics | undefined = undefined;
+  let diagnostics: CueDiagnostics | undefined;
 
   $: {
-    cue = cueGenerator.create({ performer, title, fileName, fileType, trackList, regionsList });
+    ({ cue, diagnostics } = cueGenerator.createWithDiagnostics({
+      performer,
+      title,
+      fileName,
+      fileType,
+      trackList,
+      regionsList
+    }));
     cueStore.set({
       input: { performer, title, fileName, fileType, trackList, regionsList },
-      output: { cue }
+      output: { cue, diagnostics }
     });
   }
 </script>
