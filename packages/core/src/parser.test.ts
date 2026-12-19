@@ -189,3 +189,123 @@ describe('ParserHelper', () => {
     });
   });
 });
+
+describe('Parser.parseTrackList characterization (behaviour kept as is)', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['10:57 02. Space Manoeuvres', { performer: '', title: 'Space Manoeuvres', time: '10:57:00' }],
+    ['04 Mr. Fluff', { performer: '', title: 'Mr. Fluff', time: '00:00:00' }],
+    ['9999:53 T.O.M', { performer: '', title: 'T.O.M', time: '9999:53:00' }],
+    ['999:02:28 Mossy', { performer: '', title: 'Mossy', time: '59942:28:00' }],
+    ['School 1:42', { performer: '', title: 'School', time: '01:42:00' }],
+    ['01. Artist - Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    ['02:41 Bobina - Miami 3:30', { performer: 'Bobina', title: 'Miami 3:30', time: '02:41:00' }],
+    ['Artist 3:30 - Title', { performer: 'Artist', title: 'Title', time: '03:30:00' }],
+    ['Artist - Title 9:30 Remix', { performer: 'Artist', title: 'Title 9:30 Remix', time: '00:00:00' }],
+    ['0:00 Intro', { performer: '', title: 'Intro', time: '00:00:00' }],
+    ['Artist — Title', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    ['Artist - Title - Remix', { performer: 'Artist', title: 'Title Remix', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+
+  test('skips blank lines without counting them as tracks', () => {
+    const actual = parser.parseTrackList('00:00 One\n\n   \n03:00 Two\n');
+    expect(actual.map(({ track, title }) => [track, title])).toStrictEqual([
+      [1, 'One'],
+      [2, 'Two'],
+    ]);
+  });
+});
+
+describe('Parser.parseTrackList time at the end of the line', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['Wolfbrigade - Living In Vain 3:30', { performer: 'Wolfbrigade', title: 'Living In Vain', time: '03:30:00' }],
+    ['Artist - Title 1:02:03', { performer: 'Artist', title: 'Title', time: '62:03:00' }],
+    ['Big Sleep - 07:21', { performer: '', title: 'Big Sleep', time: '07:21:00' }],
+    ['Artist - Title - 07:21', { performer: 'Artist', title: 'Title', time: '07:21:00' }],
+    ['Song Of India (4:38)', { performer: '', title: 'Song Of India', time: '04:38:00' }],
+    ['Song [4:38]', { performer: '', title: 'Song', time: '04:38:00' }],
+    ['Artist - Song (Original Mix) (1:04:38)', { performer: 'Artist', title: 'Song (Original Mix)', time: '64:38:00' }],
+    ['Song(4:38)', { performer: '', title: 'Song', time: '04:38:00' }],
+    ['1.  Oneiroscope  00:00', { performer: '', title: 'Oneiroscope', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+
+  test('a time that is not at the end and not at the start stays in the title when there is a separator', () => {
+    const [actual] = parser.parseTrackList('Artist - Title 9:30 Remix');
+    expect(actual.time).toBe('00:00:00');
+  });
+});
+
+describe('Parser.parseTrackList brackets around a leading time', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['[08:45] 03. 8 Ball', { performer: '', title: '8 Ball', time: '08:45:00' }],
+    ['01.[18:02] Giuseppe', { performer: '', title: 'Giuseppe', time: '18:02:00' }],
+    ['[05:00] Artist - Title', { performer: 'Artist', title: 'Title', time: '05:00:00' }],
+    ['(05:00) Artist - Title', { performer: 'Artist', title: 'Title', time: '05:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
+describe('Parser.parseTrackList separators', () => {
+  const cases: Array<[string, { performer: string; title: string }]> = [
+    ['Artist – Song', { performer: 'Artist', title: 'Song' }], // en dash
+    ['Artist ― Song', { performer: 'Artist', title: 'Song' }], // horizontal bar
+    ['Artist – Song - Remix', { performer: 'Artist', title: 'Song - Remix' }], // the first separator in the line wins
+    ['Artist - Song – Remix', { performer: 'Artist', title: 'Song – Remix' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, time: '00:00:00', ...expected });
+  });
+});
+
+describe('Parser.parseTrackList leading numbering', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['1. Song', { performer: '', title: 'Song', time: '00:00:00' }],
+    ['1) Song', { performer: '', title: 'Song', time: '00:00:00' }],
+    ['12. Song', { performer: '', title: 'Song', time: '00:00:00' }],
+    ['123. Song 4:00', { performer: '', title: 'Song', time: '04:00:00' }],
+    ['1. Artist - Song', { performer: 'Artist', title: 'Song', time: '00:00:00' }],
+    ['1. Artist - Song 3:30', { performer: 'Artist', title: 'Song', time: '03:30:00' }],
+    ['1.5 Song', { performer: '', title: '1.5 Song', time: '00:00:00' }],
+    ['808 State - Pacific', { performer: '808 State', title: 'Pacific', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
+describe('Parser.parseTracks', () => {
+  test('tells a line without a time from a line at 0:00', () => {
+    const actual = parser.parseTracks('0:00 Intro\nNo Time Here\nArtist - Song 3:30');
+    expect(actual.map(({ time, hasTime }) => [time, hasTime])).toStrictEqual([
+      ['00:00:00', true],
+      ['00:00:00', false],
+      ['03:30:00', true],
+    ]);
+  });
+});
+
+describe('Parser.parseTimings', () => {
+  test('returns no entries when no line has a known format', () => {
+    expect(parser.parseTimings('')).toStrictEqual([]);
+    expect(parser.parseTimings('no timings here\n1:2')).toStrictEqual([]);
+  });
+  test('detects the format on the first line and skips lines that do not match', () => {
+    const actual = parser.parseTimings('01:00:00\ngarbage\n02:30:15');
+    expect(actual).toStrictEqual([
+      { mn: 1, sc: 0, fr: 0 },
+      { mn: 2, sc: 30, fr: 15 },
+    ]);
+  });
+});

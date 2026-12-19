@@ -1,4 +1,4 @@
-import { Timings, TimeEntry, TrackList } from './types';
+import { ParsedTrackList, Timings, TimeEntry, TrackList } from './types';
 import { adobeAudition, audacity, soundforge, standard, winampNero } from './timing-parsers';
 
 export class ParserHelper {
@@ -7,33 +7,55 @@ export class ParserHelper {
     ' - ', // 45 hyphen-minus
     ' — ', // 8212 em dash
     ' ― ', // 8213 horizontal bar
+    ' – ', // 8211 en dash
   ];
   splitTitlePerformer(value: string) {
-    // `foreach` and `switch` are toooooooooo slow!
-    let split = [],
-      performer = '',
-      title = '';
-
-    if (-1 !== value.search(this.titlePerformerSeparators[0])) {
-      split = value.split(this.titlePerformerSeparators[0]);
-    } else if (-1 !== value.search(this.titlePerformerSeparators[1])) {
-      split = value.split(this.titlePerformerSeparators[1]);
-    } else {
-      split = [value];
+    // the separator that comes first in the line wins
+    let separator = '';
+    let separatorAt = -1;
+    for (const candidate of this.titlePerformerSeparators) {
+      const at = value.indexOf(candidate);
+      if (at !== -1 && (separatorAt === -1 || at < separatorAt)) {
+        separator = candidate;
+        separatorAt = at;
+      }
     }
 
-    // if string wasn't split yet then we get just a title (performer assumed to be the global one)
-    if (1 === split.length) {
-      performer = '';
-      title = split.shift() || '';
-    } else {
-      performer = split.shift() || '';
-      title = split.join(' ');
+    // if string can't be split then we get just a title (performer assumed to be the global one)
+    if (!separator) {
+      return { performer: '', title: value.trim() };
+    }
+
+    const [performer, ...title] = value.split(separator);
+    return {
+      performer: performer.trim(),
+      title: title.join(' ').trim(),
+    };
+  }
+
+  /**
+   * Whether the line starts with a time, optionally after a track number or in brackets:
+   * "02:41 Title", "[08:45] Title", "01.[18:02] Title"
+   */
+  startsWithTime(value: string) {
+    return /^(?:\d{1,3}[.)]?\s*)?[[(]?(?:\d{1,3}:)?\d{1,4}:\d{2}/.test(value.trim());
+  }
+
+  /**
+   * Take a time off the end of the line: "Title 3:30", "Title (3:30)", "Title [1:03:30]", "Title - 3:30".
+   * The brackets and a separator left dangling in front of the time go together with it.
+   */
+  separateTrailingTime(value: string) {
+    const time = '((?:\\d{1,3}:)?\\d{1,4}:\\d{2})';
+    const pattern = new RegExp(`^(.*?)(?:\\s+[-—―–])?(?:\\s*\\(${time}\\)|\\s*\\[${time}\\]|(?:^|\\s+)${time})$`);
+    const matches = value.trim().match(pattern);
+    if (!matches) {
+      return { time: '', residue: value.trim() };
     }
 
     return {
-      performer: performer.trim(),
-      title: title.trim(),
+      time: matches[2] || matches[3] || matches[4],
+      residue: matches[1].trim(),
     };
   }
 
@@ -106,6 +128,15 @@ export class ParserHelper {
     return value;
   }
 
+  removeEmptyBrackets(value: string) {
+    return value.replace(/\(\s*\)|\[\s*\]/g, '').trim();
+  }
+
+  // "1. ", "1) ", "123. "
+  removeNumbering(value: string) {
+    return value.replace(/^\d{1,3}[.)]\s+/, '');
+  }
+
   removeDoubleQuotes(value: string) {
     return value.replace(/"/g, '');
   }
@@ -130,43 +161,57 @@ export class Parser {
     return v.trim();
   }
   parseTrackList(value: string): TrackList {
-    const trackList = [];
-    let time, performer, title;
+    return this.parseTracks(value).map(({ track, performer, title, time }) => ({ track, performer, title, time }));
+  }
 
-    const contentInLines = value.split('\n');
-    for (let i = 0, track = 1; i < contentInLines.length; i++, track++) {
-      const row = contentInLines[i].trim();
-      if (!row.length) {
-        track--;
-        continue;
-      }
+  /**
+   * Same as parseTrackList, but also tells whether a line had a time at all
+   * (a line without one gets "00:00:00" just like a line at 0:00).
+   */
+  parseTracks(value: string): ParsedTrackList {
+    const trackList: ParsedTrackList = [];
 
-      const performerTitle = this.helper.splitTitlePerformer(row);
+    for (const line of value.split('\n')) {
+      const row = line.trim();
+      if (!row.length) continue;
 
-      if (performerTitle.performer) {
-        const timePerformer = this.helper.separateTime(performerTitle.performer);
-        time = this.helper.castTime(timePerformer.time);
-        performer = this.helper.cleanOffTime(timePerformer.residue);
-        title = performerTitle.title;
-      } else {
-        performer = '';
-        const timeTitle = this.helper.separateTime(performerTitle.title);
-        time = this.helper.castTime(timeTitle.time);
-        title = this.helper.cleanOffTime(timeTitle.residue);
-      }
-
-      performer = this.helper.replaceDoubleQuotes(performer);
-      title = this.helper.replaceDoubleQuotes(title);
-
-      trackList.push({
-        track,
-        performer,
-        title,
-        time,
-      });
+      trackList.push({ track: trackList.length + 1, ...this.parseTrackLine(row) });
     }
 
     return trackList;
+  }
+
+  private parseTrackLine(row: string) {
+    const { helper } = this;
+    let rawTime = '';
+    let rest = row;
+
+    // a time at the start of the line has precedence over a time at its end
+    if (!helper.startsWithTime(row)) {
+      const trailing = helper.separateTrailingTime(row);
+      rawTime = trailing.time;
+      rest = trailing.residue;
+    }
+
+    const performerTitle = helper.splitTitlePerformer(rest);
+    // the time, when not found at the end, is looked up in the first part of the line
+    let lead = performerTitle.performer || performerTitle.title;
+    if (!rawTime) {
+      const timeLead = helper.separateTime(lead);
+      rawTime = timeLead.time;
+      lead = timeLead.residue;
+    }
+    lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(lead)));
+
+    const performer = performerTitle.performer ? lead : '';
+    const title = performerTitle.performer ? performerTitle.title : lead;
+
+    return {
+      performer: helper.replaceDoubleQuotes(performer),
+      title: helper.replaceDoubleQuotes(title),
+      time: helper.castTime(rawTime),
+      hasTime: rawTime !== '',
+    };
   }
 
   parseTimings(value: string): Timings {
@@ -175,7 +220,7 @@ export class Parser {
     // define a parser
     let regionsListParser: (typeof Parser.regionsListParsers)[0] | undefined;
     for (const parser of Parser.regionsListParsers) {
-      const timeEntry = parser(contents[0] || '');
+      const timeEntry = parser(contents[0]);
       if (timeEntry) {
         regionsListParser = parser;
         break;
