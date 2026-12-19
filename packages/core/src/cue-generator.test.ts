@@ -235,6 +235,29 @@ describe('CueGenerator.createWithDiagnostics', () => {
     });
   });
 
+  describe('a filled Timings box that yields no entries', () => {
+    const lengths = 'A - One 3:30\nB - Two 4:10\nC - Three 2:05';
+
+    it.each([
+      ['a blank first line', '\n00:00:00\n03:30:00\n07:40:00'],
+      ['a header line', 'Name\tStart\n00:00:00\n03:30:00\n07:40:00'],
+    ])('still stops the conversion: %s', (_, regionsList) => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props(lengths, regionsList));
+      expect(indexes(cue)).toStrictEqual(['03:30:00', '04:10:00', '02:05:00']);
+      expect(diagnostics).toStrictEqual({
+        timingWarning: 'backwards',
+        durationsConverted: false,
+        timingsSource: 'tracklist',
+      });
+    });
+
+    it('a box with only whitespace counts as empty', () => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props(lengths, ' \n\t\n'));
+      expect(indexes(cue)).toStrictEqual(['00:00:00', '03:30:00', '07:40:00']);
+      expect(diagnostics.durationsConverted).toBe(true);
+    });
+  });
+
   describe('diagnostics (C2.5)', () => {
     it.each([
       ['none: no times anywhere', 'A\nB\nC', '', 'missing', 'none'],

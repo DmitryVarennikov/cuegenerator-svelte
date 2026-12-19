@@ -24,8 +24,9 @@ export class CueGenerator {
     const tracks = this.parser.parseTracks(trackList);
     const timings = this.parser.parseTimings(regionsList);
 
-    // the Timings box always wins; without it, pasted track lengths become start times
-    const durationsConverted = timings.length === 0 && looksLikeTrackLengths(tracks);
+    // the Timings box always wins, even when no line of it could be read (a blank first line, a header):
+    // only with an empty box do pasted track lengths become start times
+    const durationsConverted = regionsList.trim() === '' && looksLikeTrackLengths(tracks);
     const trackListTimes = tracks.map((track) => track.time);
     const times = (durationsConverted ? lengthsToStartTimes(trackListTimes) : trackListTimes).map((time, i) =>
       timings[i] ? timeEntryToString(timings[i]) : time
