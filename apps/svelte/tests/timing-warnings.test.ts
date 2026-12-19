@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from './fixtures';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const appVersionPattern = /^[A-Za-z0-9._-]{1,64}$/;
@@ -10,15 +10,12 @@ let failNextPosts: number;
 let tokensIssued: number;
 let expireNextPosts: number;
 
-/** Stubs the counter API (never bump the public counter from tests) and blocks analytics. */
+/** Stubs the counter API (never bump the public counter from tests); the fixture blocks third-party hosts. */
 async function stubNetwork(page: Page) {
   posts = [];
   failNextPosts = 0;
   tokensIssued = 0;
   expireNextPosts = 0;
-  await page.route(/google-analytics\.com|googletagmanager\.com|firebase(installations)?\.googleapis\.com/, route =>
-    route.abort()
-  );
   await page.route('**/api', route => route.fulfill({ json: { token: `test-token-${++tokensIssued}` } }));
   await page.route('**/api/counter', route => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: { counter: 42 } });

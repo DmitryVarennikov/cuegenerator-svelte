@@ -1,11 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Firebase Hosting rewrites /api and /api/** to the "api" function (firebase.json), so the built site must call the API
 // on its own origin with relative URLs, never cloudfunctions.net cross-origin.
 test('the built site calls the API on its own origin', async ({ page }) => {
-  await page.route(/google-analytics\.com|googletagmanager\.com|firebase(installations)?\.googleapis\.com/, route =>
-    route.abort()
-  );
   const apiCalls: string[] = [];
   page.on('request', request => {
     const { pathname } = new URL(request.url());

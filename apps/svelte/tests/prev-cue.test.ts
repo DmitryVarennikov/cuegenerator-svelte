@@ -1,10 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
-/** Stubs the counter API (never bump the public counter from tests) and blocks analytics. */
+/** Stubs the counter API (never bump the public counter from tests); the fixture blocks third-party hosts. */
 async function stubNetwork(page: Page) {
-  await page.route(/google-analytics\.com|googletagmanager\.com|firebase(installations)?\.googleapis\.com/, route =>
-    route.abort()
-  );
   await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 42 } }));
 }
