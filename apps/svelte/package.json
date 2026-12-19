@@ -20,9 +20,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
-    "@sveltejs/adapter-static": "^3.0.11",
-    "@sveltejs/kit": "^2.70.4",
-    "@sveltejs/vite-plugin-svelte": "^4.0.4",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.5.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@typescript-eslint/eslint-plugin": "^5.45.0",
     "@typescript-eslint/parser": "^5.45.0",
     "eslint": "^8.28.0",
@@ -33,9 +33,9 @@
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
     "tslib": "^2.4.1",
-    "typescript": "^5.9.3",
-    "vite": "^5.4.21",
-    "vitest": "^3.2.7"
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@cuegenerator-v2/core": "^1.0.0",
