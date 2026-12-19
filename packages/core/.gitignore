@@ -1,3 +1,4 @@
 .turbo
 build
 node_modules
+coverage/

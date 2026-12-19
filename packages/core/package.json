@@ -7,7 +7,7 @@
   "license": "ISC",
   "main": "build/index.js",
   "scripts": {
-    "test": "jest",
+    "test": "jest --coverage",
     "lint": "eslint --ext .js,.ts .",
     "lint:fix": "eslint --fix --ext .js,.ts .",
     "build": "tsc --project tsconfig.build.json",

@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an optional Timings box into a .cue file; `apps/svelte` is the SvelteKit site that consumes core's build.
+
+## Deploys
+
+- Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
+- Each same-repo pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
+
+## Git hooks (simple-git-hooks, installed by `npm ci`)
+
+- pre-commit runs `npm run format`.
+- pre-push runs the full `npm run pre-deploy`: lint plus all tests, Playwright included. Pushes are slow and fail on lint errors.
+
+## Tests
+
+- `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there (`jest --coverage`) fails below it. A partial run (`npx jest src/parser.test.ts`, `-t`, watch) skips coverage, so it does not trip the threshold.
+- `apps/svelte` uses vitest for unit tests and Playwright for end-to-end tests.
+
+## Where code goes
+
+- All timing and parsing logic belongs in `packages/core`, with tests. The app only renders what core returns.
+- The API base URL comes from `apps/svelte/.env.*` (`VITE_API_BASE_URL`).
+
+## Conventions
+
+- Conventional Commit messages (`fix: …`, `feat: …`, `test: …`, `docs: …`).
