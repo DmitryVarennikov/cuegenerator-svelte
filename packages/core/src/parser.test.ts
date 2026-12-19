@@ -309,3 +309,18 @@ describe('Parser.parseTimings', () => {
     ]);
   });
 });
+
+describe('Parser.parseTrackList long lines', () => {
+  test('a long line with a long run of spaces is parsed in linear time', () => {
+    const line = 'a' + ' '.repeat(100000) + 'x';
+    const started = Date.now();
+    const [actual] = parser.parseTrackList(line);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(actual.time).toBe('00:00:00');
+  });
+
+  test('a time glued to a word at the end of the line is not taken off the end', () => {
+    const [actual] = parser.parseTrackList('Artist - Track12:30');
+    expect(actual).toStrictEqual({ track: 1, performer: 'Artist', title: 'Track12:30', time: '00:00:00' });
+  });
+});

@@ -46,16 +46,25 @@ export class ParserHelper {
    * The brackets and a separator left dangling in front of the time go together with it.
    */
   separateTrailingTime(value: string) {
-    const time = '((?:\\d{1,3}:)?\\d{1,4}:\\d{2})';
-    const pattern = new RegExp(`^(.*?)(?:\\s+[-—―–])?(?:\\s*\\(${time}\\)|\\s*\\[${time}\\]|(?:^|\\s+)${time})$`);
-    const matches = value.trim().match(pattern);
-    if (!matches) {
-      return { time: '', residue: value.trim() };
+    const line = value.trim();
+    // no leading `.*` or `\s+` in these patterns: they would backtrack quadratically on long runs of spaces
+    const matches = line.match(
+      /(?:\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]|((?:\d{1,3}:)?\d{1,4}:\d{2}))$/
+    );
+    const before = matches ? line.slice(0, matches.index) : '';
+    // a bare time has to stand apart from the word before it
+    if (!matches || (matches[3] && /\S$/.test(before))) {
+      return { time: '', residue: line };
+    }
+
+    let residue = before.trim();
+    if (/\s[-—―–]$/.test(residue)) {
+      residue = residue.slice(0, -1).trim();
     }
 
     return {
-      time: matches[2] || matches[3] || matches[4],
-      residue: matches[1].trim(),
+      time: matches[1] || matches[2] || matches[3],
+      residue,
     };
   }
 
