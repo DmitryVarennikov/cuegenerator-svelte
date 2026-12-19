@@ -1,4 +1,4 @@
-import { ParsedTrackList, TimingWarning } from './types';
+import type { ParsedTrackList, TimingWarning } from './types';
 
 const FRAMES_PER_SECOND = 75;
 // a pasted track length is shorter than this; longer values are start times

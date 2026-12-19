@@ -1,3 +1,4 @@
+# left over from the old build/turbo setup: an old checkout may still have it
 .turbo
 node_modules/*
 public/*

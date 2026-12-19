@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { Parser, ParserHelper } from './parser';
 import { lengthsToStartTimes, looksLikeTrackLengths, timingWarning } from './timing-analysis';
 

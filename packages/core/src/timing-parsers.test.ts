@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { adobeAudition, audacity, msToFrames, soundforge, standard, winampNero } from './timing-parsers';
 
 describe('TimingParsers', () => {

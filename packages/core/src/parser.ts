@@ -1,4 +1,4 @@
-import { ParsedTrackList, Timings, TimeEntry, TrackList } from './types';
+import type { ParsedTrackList, Timings, TimeEntry, TrackList } from './types';
 import { adobeAudition, audacity, soundforge, standard, winampNero } from './timing-parsers';
 
 export class ParserHelper {

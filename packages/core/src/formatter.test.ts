@@ -1,4 +1,5 @@
-import { Timings, TrackList } from './types';
+import { describe, test, expect } from 'vitest';
+import type { Timings, TrackList } from './types';
 import { Formatter } from './formatter';
 
 const formatter = new Formatter();

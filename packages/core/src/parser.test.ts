@@ -1,3 +1,4 @@
+import { describe, test, expect } from 'vitest';
 import { timeEntryToString } from './formatter';
 import { Parser, ParserHelper } from './parser';
 
@@ -173,6 +174,9 @@ describe('ParserHelper', () => {
     expect(parserHelper.cleanOffTime('04 Mr. Fluff', true)).toBe('Mr. Fluff');
     expect(parserHelper.cleanOffTime('] 4 Mr. Fluff', true)).toBe('Mr. Fluff');
     expect(parserHelper.cleanOffTime('01. 50 Cent', true)).toBe('50 Cent');
+    // nothing left after the number, or no match at all (`.` stops at a carriage return): the value is kept as is
+    expect(parserHelper.cleanOffTime('02. ')).toBe('02. ');
+    expect(parserHelper.cleanOffTime('03. CJ\rBolland')).toBe('03. CJ\rBolland');
   });
   test('castTime', () => {
     const times: { [key: string]: string } = {
