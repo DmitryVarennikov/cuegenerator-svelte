@@ -242,6 +242,39 @@ describe('Parser.parseTrackList time at the end of the line', () => {
   });
 });
 
+// origin/main read the start time from these lines; a time at the end must not take its place
+describe('Parser.parseTrackList an earlier time wins over a time at the end of the line', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['Intro 0:00 - 4:38', { performer: '', title: 'Intro', time: '00:00:00' }],
+    ['Song Two 4:38 - 9:10', { performer: '', title: 'Song Two', time: '04:38:00' }],
+    ['Song Three 9:10 - 13:02', { performer: '', title: 'Song Three', time: '09:10:00' }],
+    ['Artist - Song 0:00 - 4:38', { performer: 'Artist', title: 'Song', time: '00:00:00' }],
+    ['- 00:00 Song (4:38)', { performer: '', title: '- Song', time: '00:00:00' }],
+    ['#1 00:00 Song 4:38', { performer: '', title: '#1 Song', time: '00:00:00' }],
+    ['Track 1 00:00 Song (4:38)', { performer: '', title: 'Track 1 Song', time: '00:00:00' }],
+    ['Track 2 4:38 Song [3:10]', { performer: '', title: 'Track 2 Song', time: '04:38:00' }],
+    ['Artist 3:30 - Title 4:00', { performer: 'Artist', title: 'Title', time: '03:30:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+
+  test('a list of time ranges starts every track at the first time of its range', () => {
+    const actual = parser.parseTrackList('Intro 0:00 - 4:38\nSong Two 4:38 - 9:10\nSong Three 9:10 - 13:02');
+    expect(actual.map(({ title, time }) => [title, time])).toStrictEqual([
+      ['Intro', '00:00:00'],
+      ['Song Two', '04:38:00'],
+      ['Song Three', '09:10:00'],
+    ]);
+  });
+
+  test('a time inside the title after the separator does not count as an earlier time', () => {
+    const [actual] = parser.parseTrackList('Artist - Title 9:30 Remix 3:30');
+    expect(actual).toStrictEqual({ track: 1, performer: 'Artist', title: 'Title 9:30 Remix', time: '03:30:00' });
+  });
+});
+
 describe('Parser.parseTrackList brackets around a leading time', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
     ['[08:45] 03. 8 Ball', { performer: '', title: '8 Ball', time: '08:45:00' }],

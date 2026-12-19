@@ -82,8 +82,9 @@ export class ParserHelper {
 
     if (matches && matches[1]) {
       time = matches[1].trim();
-      // residue = value.substring(value.indexOf(matches[1]) + matches[1].length).trim();
-      residue = value.replace(time, '').trim();
+      // the space in front of the time goes with it: "#1 00:00 Song" -> "#1 Song"
+      const at = value.indexOf(time);
+      residue = (value.slice(0, at).replace(/\s$/, '') + value.slice(at + time.length)).trim();
     } else {
       residue = value.trim();
     }
@@ -192,25 +193,23 @@ export class Parser {
 
   private parseTrackLine(row: string) {
     const { helper } = this;
-    let rawTime = '';
     let rest = row;
+    let trailingTime = '';
 
     // a time at the start of the line has precedence over a time at its end
     if (!helper.startsWithTime(row)) {
       const trailing = helper.separateTrailingTime(row);
-      rawTime = trailing.time;
-      rest = trailing.residue;
+      // a range "0:00 - 4:38" ends in two times: the first one is where the track starts
+      const range = helper.separateTrailingTime(trailing.residue);
+      trailingTime = range.time || trailing.time;
+      rest = range.time ? range.residue : trailing.residue;
     }
 
     const performerTitle = helper.splitTitlePerformer(rest);
-    // the time, when not found at the end, is looked up in the first part of the line
-    let lead = performerTitle.performer || performerTitle.title;
-    if (!rawTime) {
-      const timeLead = helper.separateTime(lead);
-      rawTime = timeLead.time;
-      lead = timeLead.residue;
-    }
-    lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(lead)));
+    // a time in the first part of the line is the start time: the one at the end counts only when it is the only time
+    const timeLead = helper.separateTime(performerTitle.performer || performerTitle.title);
+    const rawTime = timeLead.time || trailingTime;
+    const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)));
 
     const performer = performerTitle.performer ? lead : '';
     const title = performerTitle.performer ? performerTitle.title : lead;
