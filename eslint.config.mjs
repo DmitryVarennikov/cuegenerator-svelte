@@ -1,0 +1,112 @@
+// One flat config for the whole monorepo. ESLint looks it up from each linted file's directory, so the workspaces'
+// `lint` scripts (`eslint .`, run from apps/svelte or packages/core) find it here at the root.
+import { defineConfig } from 'eslint/config';
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import svelte from 'eslint-plugin-svelte';
+import prettier from 'eslint-config-prettier';
+import { importX } from 'eslint-plugin-import-x';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import globals from 'globals';
+
+const app = 'apps/svelte';
+const core = 'packages/core';
+
+export default defineConfig([
+  {
+    ignores: [
+      '**/.turbo/',
+      `${app}/.svelte-kit/`,
+      `${app}/public/`,
+      `${app}/test-results/`,
+      `${app}/playwright-report/`,
+      `${core}/build/`,
+      `${core}/coverage/`
+    ]
+  },
+
+  // apps/svelte: recommended, typescript-eslint recommended and svelte recommended
+  {
+    files: [`${app}/**/*.{js,mjs,cjs,ts,mts,cts,svelte}`],
+    extends: [js.configs.recommended, tseslint.configs.recommended, svelte.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node }
+    },
+    rules: {
+      // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
+      // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
+      'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
+      // legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all, so ban the import
+      // (callback props replace it)
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'svelte',
+              importNames: ['createEventDispatcher'],
+              message: 'Deprecated in Svelte 5: take a callback prop instead.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    // components and rune modules (`*.svelte.ts`): svelte recommended sends both to svelte-eslint-parser, which needs
+    // the TypeScript parser for their scripts
+    files: [`${app}/**/*.svelte`, `${app}/**/*.svelte.{js,ts}`],
+    languageOptions: {
+      parserOptions: {
+        parser: tseslint.parser,
+        extraFileExtensions: ['.svelte'],
+        // as vite.config.ts compiles every component of the app (there is no svelte.config.js to read it from)
+        svelteFeatures: { runes: true }
+      }
+    },
+    rules: {
+      // every compiler warning is an error, so legacy syntax that runes mode only warns about (`on:click`,
+      // `<slot />`) fails lint; eslint-plugin-svelte 3 no longer has this rule in recommended
+      'svelte/valid-compile': 'error'
+    }
+  },
+
+  // packages/core: recommended, import and the TypeScript adjustments of the core rules
+  {
+    files: [`${core}/**/*.{js,mjs,cjs,ts,mts,cts}`],
+    extends: [
+      js.configs.recommended,
+      importX.flatConfigs.recommended,
+      importX.flatConfigs.typescript,
+      tseslint.configs.base,
+      tseslint.configs.eslintRecommended
+    ],
+    languageOptions: {
+      globals: globals.node
+    },
+    settings: {
+      'import-x/resolver-next': [createTypeScriptImportResolver({ project: `${import.meta.dirname}/${core}` })]
+    },
+    rules: {
+      // the base rule does not know TypeScript: it reports constructor parameter properties as unused
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': 'warn'
+    }
+  },
+  {
+    files: [`${core}/**/*.test.ts`],
+    languageOptions: { globals: globals.jest }
+  },
+
+  // CommonJS: `.cjs` in both workspaces, and core's `.js` (jest.config.js, .prettierrc.js), as core's package.json has
+  // no "type". typescript-eslint would parse them as modules and reject their require() calls.
+  {
+    files: [`${app}/**/*.cjs`, `${core}/**/*.{js,cjs}`],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
+  },
+
+  // last: off every rule that Prettier's formatting would fight (both packages run `prettier --check` in lint)
+  prettier,
+  svelte.configs.prettier
+]);

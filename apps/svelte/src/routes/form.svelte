@@ -44,7 +44,7 @@
     <input type="text" name="fileName" id="fileName" autocomplete="off" bind:value={fileName} />
     <label for="fileType">File type:</label>
     <select name="fileType" id="fileType" bind:value={fileType}>
-      {#each fileTypes as fileType}
+      {#each fileTypes as fileType (fileType)}
         <option value={fileType}>{fileType}</option>
       {/each}
     </select>

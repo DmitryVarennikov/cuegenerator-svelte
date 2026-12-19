@@ -9,7 +9,10 @@ const defaultFormatter = new Formatter();
 const noDiagnostics: CueDiagnostics = { timingWarning: 'none', durationsConverted: false, timingsSource: 'none' };
 
 export class CueGenerator {
-  constructor(readonly parser: Parser, readonly formatter: Formatter) {}
+  constructor(
+    readonly parser: Parser,
+    readonly formatter: Formatter
+  ) {}
 
   create(props: CueProps): string {
     return this.createWithDiagnostics(props).cue;
