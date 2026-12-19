@@ -97,8 +97,8 @@ export class ParserHelper {
   }
 
   separateTime(value: string) {
-    let time = '',
-      residue = '';
+    let time = '';
+    let residue: string;
 
     // ask to increase minutes up to 9999 referred to the "h:m" not "h:m:f" format
     // but I still increased "h:m:f" up to 999 hours just in case

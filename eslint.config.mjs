@@ -1,0 +1,88 @@
+// One flat config for the whole monorepo. ESLint looks it up from each linted file's directory, so the workspaces'
+// `lint` scripts (`eslint .`, run from apps/svelte or packages/core) find it here at the root.
+import { defineConfig } from 'eslint/config';
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import svelte from 'eslint-plugin-svelte';
+import prettier from 'eslint-config-prettier';
+import { importX } from 'eslint-plugin-import-x';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import globals from 'globals';
+
+const app = 'apps/svelte';
+const core = 'packages/core';
+
+export default defineConfig([
+  {
+    ignores: [
+      '**/.turbo/',
+      `${app}/.svelte-kit/`,
+      `${app}/public/`,
+      `${app}/test-results/`,
+      `${app}/playwright-report/`,
+      `${core}/build/`,
+      `${core}/coverage/`
+    ]
+  },
+
+  // apps/svelte: recommended, typescript-eslint recommended and svelte recommended
+  {
+    files: [`${app}/**/*.{js,ts,svelte}`],
+    extends: [js.configs.recommended, tseslint.configs.recommended, svelte.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node }
+    },
+    rules: {
+      // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
+      // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
+      'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
+    }
+  },
+  {
+    files: [`${app}/**/*.svelte`],
+    languageOptions: {
+      parserOptions: {
+        parser: tseslint.parser,
+        extraFileExtensions: ['.svelte'],
+        // as vite.config.ts compiles every component of the app (there is no svelte.config.js to read it from)
+        svelteFeatures: { runes: true }
+      }
+    }
+  },
+
+  // packages/core: recommended, import and the TypeScript adjustments of the core rules
+  {
+    files: [`${core}/**/*.{js,ts}`],
+    extends: [
+      js.configs.recommended,
+      importX.flatConfigs.recommended,
+      importX.flatConfigs.typescript,
+      tseslint.configs.base,
+      tseslint.configs.eslintRecommended
+    ],
+    languageOptions: {
+      globals: globals.node
+    },
+    settings: {
+      'import-x/resolver-next': [createTypeScriptImportResolver({ project: `${import.meta.dirname}/${core}` })]
+    },
+    rules: {
+      // the base rule does not know TypeScript: it reports constructor parameter properties as unused
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': 'warn'
+    }
+  },
+  {
+    // jest.config.js and .prettierrc.js: core's package.json has no "type", so they are CommonJS
+    files: [`${core}/**/*.js`],
+    languageOptions: { sourceType: 'commonjs' }
+  },
+  {
+    files: [`${core}/**/*.test.ts`],
+    languageOptions: { globals: globals.jest }
+  },
+
+  // last: off every rule that Prettier's formatting would fight (both packages run `prettier --check` in lint)
+  prettier,
+  svelte.configs.prettier
+]);
