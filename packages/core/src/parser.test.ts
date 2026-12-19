@@ -292,12 +292,29 @@ describe('Parser.parseTrackList separators', () => {
   const cases: Array<[string, { performer: string; title: string }]> = [
     ['Artist – Song', { performer: 'Artist', title: 'Song' }], // en dash
     ['Artist ― Song', { performer: 'Artist', title: 'Song' }], // horizontal bar
-    ['Artist – Song - Remix', { performer: 'Artist', title: 'Song - Remix' }], // the first separator in the line wins
+    // a hyphen wins wherever it is in the line, then an em dash, an en dash, a horizontal bar (origin/main tried hyphen, then em dash)
+    ['Artist – Song - Remix', { performer: 'Artist – Song', title: 'Remix' }],
+    ['Artist — Song - Remix', { performer: 'Artist — Song', title: 'Remix' }],
     ['Artist - Song – Remix', { performer: 'Artist', title: 'Song – Remix' }],
+    ['Artist ― Song — Remix', { performer: 'Artist ― Song', title: 'Remix' }],
+    ['Artist ― Song – Remix', { performer: 'Artist ― Song', title: 'Remix' }],
   ];
   test.each(cases)('%s', (line, expected) => {
     const [actual] = parser.parseTrackList(line);
     expect(actual).toStrictEqual({ track: 1, time: '00:00:00', ...expected });
+  });
+
+  // origin/main read 05:00 from these lines: a dash before the hyphen must not pull the start time into the title
+  const startTimeBeforeHyphen: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['01 — 05:00 Artist - Title', { performer: '— Artist', title: 'Title', time: '05:00:00' }],
+    ['Side A — 05:00 Artist - Title', { performer: 'Side A — Artist', title: 'Title', time: '05:00:00' }],
+    ['#1 — 05:00 Artist - Title', { performer: '#1 — Artist', title: 'Title', time: '05:00:00' }],
+    ['01 ― 05:00 Artist - Title', { performer: '― Artist', title: 'Title', time: '05:00:00' }],
+    ['Artist — Title 05:00 - Remix', { performer: 'Artist — Title', title: 'Remix', time: '05:00:00' }],
+  ];
+  test.each(startTimeBeforeHyphen)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
   });
 });
 

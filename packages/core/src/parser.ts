@@ -2,24 +2,16 @@ import { ParsedTrackList, Timings, TimeEntry, TrackList } from './types';
 import { adobeAudition, audacity, soundforge, standard, winampNero } from './timing-parsers';
 
 export class ParserHelper {
-  // that's how we tell performer and title apart
+  // that's how we tell performer and title apart, in this order of priority:
+  // a hyphen anywhere in the line wins over an em dash before it ("01 — 05:00 Artist - Title")
   private titlePerformerSeparators = [
     ' - ', // 45 hyphen-minus
     ' — ', // 8212 em dash
-    ' ― ', // 8213 horizontal bar
     ' – ', // 8211 en dash
+    ' ― ', // 8213 horizontal bar
   ];
   splitTitlePerformer(value: string) {
-    // the separator that comes first in the line wins
-    let separator = '';
-    let separatorAt = -1;
-    for (const candidate of this.titlePerformerSeparators) {
-      const at = value.indexOf(candidate);
-      if (at !== -1 && (separatorAt === -1 || at < separatorAt)) {
-        separator = candidate;
-        separatorAt = at;
-      }
-    }
+    const separator = this.titlePerformerSeparators.filter((candidate) => value.indexOf(candidate) !== -1)[0];
 
     // if string can't be split then we get just a title (performer assumed to be the global one)
     if (!separator) {
