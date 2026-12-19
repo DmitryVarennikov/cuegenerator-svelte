@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    // only @types/node (lib is es5, so it also brings String.prototype.padStart and the like); without this list,
-    // tsc takes in every @types package hoisted in the monorepo, such as vitest's @types/chai
-    "types": ["node"]
-  },
-  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
-}

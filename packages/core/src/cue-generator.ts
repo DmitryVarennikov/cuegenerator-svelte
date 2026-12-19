@@ -1,7 +1,7 @@
 import { Formatter, timeEntryToString } from './formatter';
 import { Parser, ParserHelper } from './parser';
 import { lengthsToStartTimes, looksLikeTrackLengths, timingWarning } from './timing-analysis';
-import { CueDiagnostics, CueProps, TimingsSource } from './types';
+import type { CueDiagnostics, CueProps, TimingsSource } from './types';
 
 const defaultParser = new Parser(new ParserHelper());
 const defaultFormatter = new Formatter();

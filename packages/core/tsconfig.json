@@ -1,17 +1,19 @@
 {
+  // Type-check only (`npm run check`): core is not built; the app's Vite and Vitest compile its source
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "build",
-    "module": "es6",
-    "lib": ["es5", "dom"],
-    "esModuleInterop": true,
-    "sourceMap": true,
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
     "noUnusedLocals": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "moduleResolution": "node",
-    "declaration": true
+    // no ambient @types: without this list, tsc takes in every @types package hoisted in the monorepo
+    "types": []
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["src/**/*.ts", "vitest.config.ts"]
 }

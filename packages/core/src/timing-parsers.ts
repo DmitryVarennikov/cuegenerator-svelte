@@ -1,4 +1,4 @@
-import { TimeEntry } from './types';
+import type { TimeEntry } from './types';
 
 // frames can not be more than 74, so floor them instead of round
 export const msToFrames = (ms: number): number => Math.floor(parseFloat(0 + '.' + ms) * 75);

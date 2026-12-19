@@ -1,4 +1,4 @@
-import { Timings, TimeEntry, TrackList } from './types';
+import type { Timings, TimeEntry, TrackList } from './types';
 
 export class Formatter {
   formatPerformer(value: string) {
