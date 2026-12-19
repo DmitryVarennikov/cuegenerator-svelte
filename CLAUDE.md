@@ -6,18 +6,21 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 ## Node
 
-- Node 24, pinned in `.nvmrc` at the repo root: run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`); change them and `.nvmrc` together.
+- Node 24, pinned in `.nvmrc` at the repo root (`24.24`, the newest 24.x installed with nvm): run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`, which gives the newest 24.x); change them and `.nvmrc` together.
+- The floor is Node 24.12.0: firebase 13's `@firebase/*` packages declare `engines.node >=24.12.0`, so the root `package.json` declares it too, and the root `.npmrc` sets `engine-strict=true`: `npm ci` on an older Node fails with `EBADENGINE` instead of warning. A few optional dependencies of firebase-tools (`re2`, through `superstatic`) want 24.15 or later; below that npm skips them and still installs.
 - Node only builds and tests the site; the deployed site is static (SvelteKit `adapter-static` on Firebase Hosting).
 
 ## Deploys
 
 - Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
 - Each same-repo pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
+- Both workflows deploy with `FirebaseExtended/action-hosting-deploy` (pinned by SHA). The root's `firebase-tools` (16, needs Node 22 or later) serves only the local `npm run deploy` (`pre-deploy`, then `firebase deploy --only hosting:cuegenerator-v3`) and `npm run preview` (a `tmp` preview channel).
 
 ## Git hooks (simple-git-hooks, installed by `npm ci`)
 
 - pre-commit runs `npm run format`.
 - pre-push runs the full `npm run pre-deploy`: lint, type checks and all tests, Playwright included. Pushes are slow and fail on lint errors.
+- The hooks live in the main checkout's `.git/hooks`, shared by every worktree, and the root `postinstall` (`npx simple-git-hooks`, then `npx playwright install --with-deps` for the e2e browsers) rewrites them on every `npm ci`. `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1 npm ci` leaves them alone.
 
 ## Tests
 
@@ -27,6 +30,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 - Types: `npm run check` at the root runs svelte-check in the app (it type-checks the core source the app imports too) and `tsc --noEmit` in core. Nothing has to be built first, on a fresh checkout either.
 - `npm test` at the root runs core's tests, then the app's: Vitest, then Playwright, whose web server (`npm run build && npm run preview`) builds the site into `apps/svelte/public`, the folder both workflows deploy. That is the site's only build in `pre-deploy`; the web server's stdout is piped (`playwright.config.ts`), so the `vite build` output shows in the log, prefixed `[WebServer]`.
 - `pre-deploy` (CI and pre-push) runs `lint`, then `check`, then `test`, one after another: svelte-kit sync (in `check`), `vite build` and the Playwright web server all rewrite `.svelte-kit/`, so they must not overlap. Keep it sequential.
+- `apps/svelte/tests/analytics.test.ts` is the golden master of the GA4 hits (event names, `ep.*` params, `tid`), as the analytics experiment reads them: the unit tests mock the Firebase SDK, so only it notices an SDK upgrade that changes what reaches GA. It runs on the Playwright build, which has the Firebase config of `.env.production`. Only gtag.js itself is loaded from googletagmanager.com (it makes the hits). The test answers the hits (`/g/collect`) with a 204, fakes Firebase Installations and the SDK's `webConfig` fetch, stubs the counter API and aborts any other request off the site. gtag sends the batched events some seconds after they are logged, so the test polls for them. When a change to the hits is intended, update the expected events there.
 - A save of the same cue while its POST is in flight is skipped (double-click guard, `apps/svelte/src/save.ts`). An e2e test that saves twice must wait until the first POST has settled; when nothing on the page shows that, retry the save (`expect(...).toPass()`).
 
 ## The app (Svelte 5, SvelteKit 3)
@@ -60,6 +64,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 - All timing and parsing logic belongs in `packages/core`, with tests. The app only renders what core returns.
 - The API base URL comes from `apps/svelte/.env.*` (`VITE_API_BASE_URL`).
 - Firebase is initialised once, in `apps/svelte/src/firebase.ts`: `firebaseApp`, from the `VITE_APP_*` config in `.env.production`, and `undefined` without it (development and test builds). Every Firebase service (analytics in `src/services.ts`, ...) is created on that app; nothing else calls `initializeApp`, and nothing logs the config.
+- The Firebase web SDK is `firebase` 13, used only for Analytics (`initializeAnalytics`, `logEvent`); it ships in its own chunk of about 45 kB (15 kB gzip). Since 11.8 a `FirebaseApp`'s `automaticDataCollectionEnabled` defaults to `true`; only App Check and AI Logic read it. Its packages need Node 24.12 or later (see "Node").
 
 ## Conventions
 
