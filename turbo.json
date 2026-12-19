@@ -7,11 +7,11 @@
     },
     "lint": {},
     "check": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build", "build"]
     },
     "format": {},
     "test": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build", "check"]
     },
     "pre-deploy": {
       "dependsOn": ["lint", "check", "test"]
