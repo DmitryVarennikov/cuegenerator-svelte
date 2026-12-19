@@ -22,6 +22,19 @@ async function expectSavedCue(page: Page) {
   await expect(page.locator('#cue')).toHaveValue(/TITLE "Outcast"[\s\S]*INDEX 01 03:23:00/);
 }
 
+/** Loads the previous cue by mouse or by keyboard (Enter on the focused button), then checks the form. */
+async function loadPrevCue(page: Page, by: 'click' | 'keyboard') {
+  if (by === 'click') {
+    await loadButton(page).click();
+  } else {
+    await loadButton(page).focus();
+    await page.keyboard.press('Enter');
+  }
+  await expectSavedCue(page);
+  // the user goes on typing into Performer; the remounted field's autofocus alone leaves focus on the button
+  await expect(page.getByLabel('Performer:')).toBeFocused();
+}
+
 async function editForm(page: Page) {
   await page.getByLabel('Title:').fill('Something else');
   await page.getByLabel('File type:').selectOption('FLAC');
@@ -35,6 +48,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Load my prev Cue brings the saved cue back into the form every time it is clicked', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByLabel('Performer:')).toBeFocused();
   await expect(loadButton(page)).toBeDisabled();
 
   await page.getByLabel('Performer:').fill('Kreator');
@@ -47,21 +61,19 @@ test('Load my prev Cue brings the saved cue back into the form every time it is 
   await expect(loadButton(page)).toBeEnabled();
 
   await editForm(page);
-  await loadButton(page).click();
-  await expectSavedCue(page);
+  await loadPrevCue(page, 'click');
 
   // the same cue again: the form is reset to it again
   await editForm(page);
-  await loadButton(page).click();
-  await expectSavedCue(page);
+  await loadPrevCue(page, 'keyboard');
 
   // twice in a row, without an edit in between
-  await loadButton(page).click();
-  await expectSavedCue(page);
+  await loadPrevCue(page, 'keyboard');
+  await loadPrevCue(page, 'click');
 
   // the history survives a reload
   await page.reload();
   await expect(page.getByLabel('Title:')).toHaveValue('');
-  await loadButton(page).click();
-  await expectSavedCue(page);
+  await expect(page.getByLabel('Performer:')).toBeFocused();
+  await loadPrevCue(page, 'keyboard');
 });
