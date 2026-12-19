@@ -158,8 +158,15 @@ export class ParserHelper {
     return castTime;
   }
 
-  cleanOffTime(value: string) {
-    const pattern = /^(?:\]? )?(?:\d{2}\)?\.? )?(.*)$/i;
+  /**
+   * Take a bracket left over from a time and a track number off the start of the value:
+   * "] 01. Song", "08) Song", "01 — Artist" (-> "— Artist").
+   * A bare number ("04 Song") is taken only with `bareNumbering`: on its own it may be part of a name ("50 Cent").
+   */
+  cleanOffTime(value: string, bareNumbering = false) {
+    const pattern = bareNumbering
+      ? /^(?:\]? )?(?:\d{2}(?:\)\.?|\.) |\d{2} (?=[-—–―] )|\d{1,3} )?(.*)$/
+      : /^(?:\]? )?(?:\d{2}(?:\)\.?|\.) |\d{2} (?=[-—–―] ))?(.*)$/;
     const matches = value.match(pattern);
 
     if (matches && matches[1]) {
@@ -167,6 +174,21 @@ export class ParserHelper {
     }
 
     return value;
+  }
+
+  /** The number the value opens with when only a space follows it, the one `cleanOffTime` takes with `bareNumbering` */
+  leadingBareNumber(value: string): number | undefined {
+    const matches = value.match(/^(?:\]? )?(\d{1,3}) (?![-—–―] )./);
+    return matches ? parseInt(matches[1], 10) : undefined;
+  }
+
+  /**
+   * Whether the bare numbers lines open with count the tracks: 1, 2, 3… or 0, 1, 2…, on two lines or more.
+   * Lines without one do not break the run (a "Side B" heading).
+   */
+  isTrackNumbering(numbers: Array<number | undefined>) {
+    const run = numbers.filter((n): n is number => n !== undefined);
+    return run.length >= 2 && run[0] <= 1 && run.every((n, i) => i === 0 || n === run[i - 1] + 1);
   }
 
   removeEmptyBrackets(value: string) {
@@ -211,18 +233,30 @@ export class Parser {
    * and whether that time was a bracketed one at the end of the line ("Title (4:38)").
    */
   parseTracks(value: string): ParsedTrackList {
-    const trackList: ParsedTrackList = [];
+    const { helper } = this;
+    const lines = value
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((row) => row.length)
+      .map((row) => this.parseTrackLine(row));
 
-    for (const line of value.split('\n')) {
-      const row = line.trim();
-      if (!row.length) continue;
+    // "01 Artist - Title": a bare number in front is the track number only when the lines count up with it,
+    // otherwise it belongs to the name ("50 Cent - In Da Club")
+    const bareNumbering = helper.isTrackNumbering(lines.map(({ lead }) => helper.leadingBareNumber(lead)));
 
-      trackList.push({ track: trackList.length + 1, ...this.parseTrackLine(row) });
-    }
-
-    return trackList;
+    return lines.map(({ lead, titleRest, hasPerformer, ...line }, i) => {
+      // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
+      const name = helper.removeNumbering(helper.cleanOffTime(lead, bareNumbering).trim());
+      return {
+        track: i + 1,
+        performer: helper.replaceDoubleQuotes(hasPerformer ? name : ''),
+        title: helper.replaceDoubleQuotes(hasPerformer ? titleRest : name),
+        ...line,
+      };
+    });
   }
 
+  /** One line, short of taking the numbering off the start of `lead`: that depends on the other lines */
   private parseTrackLine(row: string) {
     const { helper } = this;
     let rest = row;
@@ -268,15 +302,12 @@ export class Parser {
     }
 
     const rawTime = startTime || trailingTime;
-    // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
-    const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)).trim());
-
-    const performer = performerTitle.performer ? lead : '';
-    const title = performerTitle.performer ? titleRest : lead;
 
     return {
-      performer: helper.replaceDoubleQuotes(performer),
-      title: helper.replaceDoubleQuotes(title),
+      // the performer, or the title when the line has no separator
+      lead: helper.removeEmptyBrackets(timeLead.residue),
+      titleRest,
+      hasPerformer: performerTitle.performer !== '',
       time: helper.castTime(rawTime),
       hasTime: rawTime !== '',
       // only when the bracketed time at the end is the one in use: "#1 00:00 Song (4:38)" starts at 00:00
