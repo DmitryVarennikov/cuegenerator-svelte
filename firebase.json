@@ -8,12 +8,8 @@
         "**/.*",
         "**/node_modules/**"
       ],
+      "cleanUrls": true,
       "redirects": [
-        {
-          "source": "/help.html",
-          "destination": "/help",
-          "type": 301
-        },
         {
           "source": "/help/",
           "destination": "/help",
