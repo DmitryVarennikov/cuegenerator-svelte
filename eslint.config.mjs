@@ -27,7 +27,7 @@ export default defineConfig([
 
   // apps/svelte: recommended, typescript-eslint recommended and svelte recommended
   {
-    files: [`${app}/**/*.{js,ts,svelte}`],
+    files: [`${app}/**/*.{js,mjs,cjs,ts,mts,cts,svelte}`],
     extends: [js.configs.recommended, tseslint.configs.recommended, svelte.configs.recommended],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node }
@@ -73,7 +73,7 @@ export default defineConfig([
 
   // packages/core: recommended, import and the TypeScript adjustments of the core rules
   {
-    files: [`${core}/**/*.{js,ts}`],
+    files: [`${core}/**/*.{js,mjs,cjs,ts,mts,cts}`],
     extends: [
       js.configs.recommended,
       importX.flatConfigs.recommended,
@@ -94,13 +94,16 @@ export default defineConfig([
     }
   },
   {
-    // jest.config.js and .prettierrc.js: core's package.json has no "type", so they are CommonJS
-    files: [`${core}/**/*.js`],
-    languageOptions: { sourceType: 'commonjs' }
-  },
-  {
     files: [`${core}/**/*.test.ts`],
     languageOptions: { globals: globals.jest }
+  },
+
+  // CommonJS: `.cjs` in both workspaces, and core's `.js` (jest.config.js, .prettierrc.js), as core's package.json has
+  // no "type". typescript-eslint would parse them as modules and reject their require() calls.
+  {
+    files: [`${app}/**/*.cjs`, `${core}/**/*.{js,cjs}`],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
 
   // last: off every rule that Prettier's formatting would fight (both packages run `prettier --check` in lint)
