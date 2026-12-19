@@ -1,5 +1,6 @@
 // One flat config for the whole monorepo. ESLint looks it up from each linted file's directory, so the workspaces'
-// `lint` scripts (`eslint .`, run from apps/svelte or packages/core) find it here at the root.
+// `lint` scripts (`eslint .`, run from apps/svelte or packages/core) find it here at the root; the root's own `lint`
+// covers the files at the root (this config).
 import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
@@ -15,13 +16,21 @@ const core = 'packages/core';
 export default defineConfig([
   {
     ignores: [
-      '**/.turbo/',
       `${app}/.svelte-kit/`,
       `${app}/public/`,
       `${app}/test-results/`,
       `${app}/playwright-report/`,
       `${core}/coverage/`
     ]
+  },
+
+  // the root's own config files (only this one so far): recommended and typescript-eslint recommended
+  {
+    files: ['*.{js,mjs,cjs,ts,mts,cts}'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: {
+      globals: globals.node
+    }
   },
 
   // apps/svelte: recommended, typescript-eslint recommended and svelte recommended
