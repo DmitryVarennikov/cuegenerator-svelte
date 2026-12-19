@@ -24,8 +24,11 @@
   "author": "Dmitry Varennikov",
   "license": "ISC",
   "devDependencies": {
+    "@typescript-eslint/types": "^8.76.0",
     "firebase-tools": "^12.3.0",
+    "picomatch": "^4.0.7",
     "simple-git-hooks": "^2.8.1",
-    "turbo": "^1.10.1"
+    "turbo": "^1.10.1",
+    "yaml": "^2.9.1"
   }
 }
