@@ -321,6 +321,68 @@ describe('Parser.parseTrackList separators', () => {
   });
 });
 
+// origin/main never split at an en dash or a horizontal bar, so it found these start times anywhere in the line
+describe('Parser.parseTrackList a start time right after the separator', () => {
+  const lists: Array<[string, string]> = [
+    ['en dash', '01 – 00:00 Artist A – Title A\n02 – 04:30 Artist B – Title B\n03 – 09:10 Artist C – Title C'],
+    ['horizontal bar', '01 ― 00:00 Artist A ― Title A\n02 ― 04:30 Artist B ― Title B\n03 ― 09:10 Artist C ― Title C'],
+    ['hyphen', '01 - 00:00 Artist A - Title A\n02 - 04:30 Artist B - Title B\n03 - 09:10 Artist C - Title C'],
+    ['em dash', '01 — 00:00 Artist A — Title A\n02 — 04:30 Artist B — Title B\n03 — 09:10 Artist C — Title C'],
+  ];
+  test.each(lists)('a numbered list split at the %s starts every track at its time', (_, value) => {
+    const actual = parser.parseTracks(value);
+    expect(actual.map(({ performer, title, time, hasTime }) => [performer, title, time, hasTime])).toStrictEqual([
+      ['Artist A', 'Title A', '00:00:00', true],
+      ['Artist B', 'Title B', '04:30:00', true],
+      ['Artist C', 'Title C', '09:10:00', true],
+    ]);
+  });
+
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['01 - 00:30 Artist - Title', { performer: 'Artist', title: 'Title', time: '00:30:00' }],
+    ['1. – 00:30 Artist – Title', { performer: 'Artist', title: 'Title', time: '00:30:00' }],
+    ['#2 – 04:30 Artist – Title', { performer: 'Artist', title: 'Title', time: '04:30:00' }],
+    ['01 – [05:00] Artist – Title', { performer: 'Artist', title: 'Title', time: '05:00:00' }],
+    ['01 – (05:00) Artist – Title', { performer: 'Artist', title: 'Title', time: '05:00:00' }],
+    ['01 – 00:00 Artist 3:30 – Title', { performer: 'Artist 3:30', title: 'Title', time: '00:00:00' }],
+    // nothing left to split: the global performer
+    ['01 – 00:00 Title', { performer: '', title: 'Title', time: '00:00:00' }],
+    // the start time wins over a time at the end of the line
+    ['01 – 00:00 Artist – Title (4:38)', { performer: 'Artist', title: 'Title', time: '00:00:00' }],
+    // not a track number in front: it stays the performer
+    ['Artist – 3:30 Title', { performer: 'Artist', title: 'Title', time: '03:30:00' }],
+    ['Side A – 00:00 Artist – Title', { performer: 'Side A', title: 'Artist Title', time: '00:00:00' }],
+    // a time before the separator still comes first
+    ['01 — 05:00 Artist - 06:00 Title', { performer: '— Artist', title: '06:00 Title', time: '05:00:00' }],
+    // a time glued to a word, or one only opening a bracket, is no start time
+    ['01 – 00:00Artist – Title', { performer: '01', title: '00:00Artist Title', time: '00:00:00' }],
+    ['Artist – (12:30 Mix) Title', { performer: 'Artist', title: '(12:30 Mix) Title', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
+// origin/main read a time in brackets anywhere in a line it did not split, i.e. one with an en dash or a horizontal bar
+describe('Parser.parseTrackList a time alone in brackets inside the title', () => {
+  const cases: Array<[string, { performer: string; title: string; time: string }]> = [
+    ['Artist – Title (05:00) [Label]', { performer: 'Artist', title: 'Title [Label]', time: '05:00:00' }],
+    ['Artist – Title [05:00] (Remix)', { performer: 'Artist', title: 'Title (Remix)', time: '05:00:00' }],
+    ['Artist ― Title (05:00) [Label]', { performer: 'Artist', title: 'Title [Label]', time: '05:00:00' }],
+    ['Artist – Title (05:00) [Label] 4:38', { performer: 'Artist', title: 'Title [Label]', time: '05:00:00' }],
+    // a time sharing its brackets with words is part of the title
+    ['Artist – Title (12:30 Mix)', { performer: 'Artist', title: 'Title (12:30 Mix)', time: '00:00:00' }],
+    // origin/main split these and never looked into the title: no time
+    ['Artist - Title (05:00) [Label]', { performer: 'Artist', title: 'Title (05:00) [Label]', time: '00:00:00' }],
+    ['Artist — Title [05:00] (Remix)', { performer: 'Artist', title: 'Title [05:00] (Remix)', time: '00:00:00' }],
+  ];
+  test.each(cases)('%s', (line, expected) => {
+    const [actual] = parser.parseTrackList(line);
+    expect(actual).toStrictEqual({ track: 1, ...expected });
+  });
+});
+
 describe('Parser.parseTrackList leading numbering', () => {
   const cases: Array<[string, { performer: string; title: string; time: string }]> = [
     ['1. Song', { performer: '', title: 'Song', time: '00:00:00' }],
@@ -366,6 +428,14 @@ describe('Parser.parseTimings', () => {
 describe('Parser.parseTrackList long lines', () => {
   test('a long line with a long run of spaces is parsed in linear time', () => {
     const line = 'a' + ' '.repeat(100000) + 'x';
+    const started = Date.now();
+    const [actual] = parser.parseTrackList(line);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(actual.time).toBe('00:00:00');
+  });
+
+  test('a long line split at an en dash is looked through for start times in linear time', () => {
+    const line = '01 – ' + '(1:'.repeat(50000) + ' ' + '[2:'.repeat(50000) + ' x';
     const started = Date.now();
     const [actual] = parser.parseTrackList(line);
     expect(Date.now() - started).toBeLessThan(500);

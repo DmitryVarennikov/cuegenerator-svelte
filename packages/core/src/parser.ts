@@ -10,8 +10,13 @@ export class ParserHelper {
     ' – ', // 8211 en dash
     ' ― ', // 8213 horizontal bar
   ];
+  /** The separator a line splits at, or undefined when it has none */
+  findSeparator(value: string) {
+    return this.titlePerformerSeparators.filter((candidate) => value.indexOf(candidate) !== -1)[0];
+  }
+
   splitTitlePerformer(value: string) {
-    const separator = this.titlePerformerSeparators.filter((candidate) => value.indexOf(candidate) !== -1)[0];
+    const separator = this.findSeparator(value);
 
     // if string can't be split then we get just a title (performer assumed to be the global one)
     if (!separator) {
@@ -58,6 +63,35 @@ export class ParserHelper {
       time: matches[1] || matches[2] || matches[3],
       residue,
     };
+  }
+
+  /**
+   * Take a time off the start of the value: "3:30 Title", "[3:30] Title", "(3:30) Title".
+   * A bare time has to stand apart from the word after it: "3:30Title" keeps it.
+   */
+  separateLeadingTime(value: string) {
+    const line = value.trim();
+    const matches = line.match(
+      /^(?:\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]|((?:\d{1,3}:)?\d{1,4}:\d{2})(?!\S))/
+    );
+    if (!matches) {
+      return { time: '', residue: line };
+    }
+    return { time: matches[1] || matches[2] || matches[3], residue: line.slice(matches[0].length).trim() };
+  }
+
+  /**
+   * Take the first time standing alone in brackets out of the middle of the value:
+   * "Title (5:00) [Label]" -> "Title [Label]"; "Title (12:30 Mix)" keeps its time.
+   */
+  separateBracketedTime(value: string) {
+    const matches = value.match(/\(((?:\d{1,3}:)?\d{1,4}:\d{2})\)|\[((?:\d{1,3}:)?\d{1,4}:\d{2})\]/);
+    if (!matches) {
+      return { time: '', residue: value };
+    }
+    const at = matches.index as number;
+    const residue = `${value.slice(0, at).trim()} ${value.slice(at + matches[0].length).trim()}`.trim();
+    return { time: matches[1] || matches[2], residue };
   }
 
   separateTime(value: string) {
@@ -197,15 +231,39 @@ export class Parser {
       rest = range.time ? range.residue : trailing.residue;
     }
 
-    const performerTitle = helper.splitTitlePerformer(rest);
+    let performerTitle = helper.splitTitlePerformer(rest);
     // a time in the first part of the line is the start time: the one at the end counts only when it is the only time
-    const timeLead = helper.separateTime(performerTitle.performer || performerTitle.title);
-    const rawTime = timeLead.time || trailingTime;
+    let timeLead = helper.separateTime(performerTitle.performer || performerTitle.title);
+    let startTime = timeLead.time;
+    let titleRest = performerTitle.title;
+
+    if (!startTime && performerTitle.performer) {
+      // "01 – 00:00 Artist – Title": the start time opens the part after the separator
+      const separator = helper.findSeparator(rest) as string;
+      const afterSeparator = helper.separateLeadingTime(rest.slice(rest.indexOf(separator) + separator.length));
+      startTime = afterSeparator.time;
+
+      if (startTime && /^#?\d{1,3}[.)]?$/.test(performerTitle.performer)) {
+        // only a track number before it: what follows the time is the whole track
+        performerTitle = helper.splitTitlePerformer(afterSeparator.residue);
+        timeLead = { time: '', residue: performerTitle.performer || performerTitle.title };
+        titleRest = performerTitle.title;
+      } else if (startTime) {
+        titleRest = helper.separateLeadingTime(performerTitle.title).residue;
+      } else if (separator === ' – ' || separator === ' ― ') {
+        // origin/main never split at these, so it read "Artist – Title (5:00) [Label]" at 5:00
+        const bracketed = helper.separateBracketedTime(performerTitle.title);
+        startTime = bracketed.time;
+        titleRest = bracketed.residue;
+      }
+    }
+
+    const rawTime = startTime || trailingTime;
     // trimmed: "01. [00:00] Song" leaves " Song" once the brackets and the numbering are gone
     const lead = helper.removeNumbering(helper.cleanOffTime(helper.removeEmptyBrackets(timeLead.residue)).trim());
 
     const performer = performerTitle.performer ? lead : '';
-    const title = performerTitle.performer ? performerTitle.title : lead;
+    const title = performerTitle.performer ? titleRest : lead;
 
     return {
       performer: helper.replaceDoubleQuotes(performer),
