@@ -450,7 +450,7 @@ describe('Parser.parseTrackList leading numbering', () => {
 });
 
 // a bare number and a space in front is a track number when it is zero-padded,
-// or when the numbers increase on at least 3 lines or alongside a zero-padded one; otherwise it is part of the name
+// or when the numbers count up by 1 to 3 on at least 3 lines or alongside a zero-padded one; otherwise it is part of the name
 describe('Parser.parseTrackList a bare leading number', () => {
   const performersAndTitles = (value: string) =>
     parser.parseTrackList(value).map(({ performer, title }) => [performer, title]);
@@ -492,6 +492,39 @@ describe('Parser.parseTrackList a bare leading number', () => {
     expect(performersAndTitles('10 A - X\n09 B - Y')).toStrictEqual([
       ['10 A', 'X'],
       ['B', 'Y'],
+    ]);
+  });
+
+  // a track list steps up by 1 to 3 (a skipped track or two); a bigger jump is a name
+  test('keeps "50 Cent" whole after a zero-padded line', () => {
+    expect(performersAndTitles('01 A - X\n50 Cent - Y')).toStrictEqual([
+      ['A', 'X'],
+      ['50 Cent', 'Y'],
+    ]);
+  });
+
+  test('keeps the numbers of names that jump: 1, 2, 50', () => {
+    expect(performersAndTitles('1 Giant Leap - X\n2 Unlimited - Y\n50 Cent - Z')).toStrictEqual([
+      ['1 Giant Leap', 'X'],
+      ['2 Unlimited', 'Y'],
+      ['50 Cent', 'Z'],
+    ]);
+  });
+
+  test('is taken off a zero-padded list stepping up by 3', () => {
+    expect(performersAndTitles('01 A\n02 B\n05 C')).toStrictEqual([
+      ['', 'A'],
+      ['', 'B'],
+      ['', 'C'],
+    ]);
+  });
+
+  // only the zero-padded rule could take them off, and none is padded
+  test('stays on a non-padded list stepping up by 4', () => {
+    expect(performersAndTitles('1 A\n2 B\n6 C')).toStrictEqual([
+      ['', '1 A'],
+      ['', '2 B'],
+      ['', '6 C'],
     ]);
   });
 
