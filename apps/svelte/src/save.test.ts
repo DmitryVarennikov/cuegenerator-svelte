@@ -147,16 +147,74 @@ describe('createCounterPoster', () => {
     await expect(postCounterOnce(cue, post)).rejects.toThrow('offline');
     expect(await postCounterOnce(cue, post)).toBe(8);
   });
-  it('does not post while a post is in flight (double click)', async () => {
+  const deferredPost = () => {
+    const resolvers: ((counter: number | undefined) => void)[] = [];
+    const post = vi.fn(() => new Promise<number | undefined>(r => resolvers.push(r)));
+    const resolve = async (index: number, counter: number | undefined) => {
+      for (let tick = 0; tick < 10 && !resolvers[index]; tick++) await Promise.resolve();
+      expect(resolvers[index]).toBeDefined();
+      resolvers[index](counter);
+    };
+    return { post, resolve };
+  };
+
+  it('does not post the in-flight cue again (double click)', async () => {
     const { postCounterOnce } = setup();
-    let resolve: (counter: number) => void = () => undefined;
-    const post = vi.fn(() => new Promise<number>(r => (resolve = r)));
+    const { post, resolve } = deferredPost();
 
     const first = postCounterOnce(cue, post);
-    expect(await postCounterOnce(cue + 'REM other\n', post)).toBeUndefined();
-    resolve(9);
+    expect(await postCounterOnce(cue, post)).toBeUndefined();
+    await resolve(0, 9);
     expect(await first).toBe(9);
     expect(post).toHaveBeenCalledTimes(1);
+  });
+  it('posts a different cue saved during an in-flight post once that post settles', async () => {
+    const { postCounterOnce } = setup();
+    const { post, resolve } = deferredPost();
+    const other = cue + 'REM other\n';
+    const postOther = vi.fn(() => post());
+
+    const first = postCounterOnce(cue, post);
+    const second = postCounterOnce(other, postOther);
+    expect(postOther).not.toHaveBeenCalled();
+    await resolve(0, 9);
+    expect(await first).toBe(9);
+    await resolve(1, 10);
+    expect(await second).toBe(10);
+    expect(postOther).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+  it('posts a different cue saved during an in-flight post that fails', async () => {
+    const { postCounterOnce } = setup();
+    const { post, resolve } = deferredPost();
+    const other = cue + 'REM other\n';
+
+    const first = postCounterOnce(cue, post);
+    const second = postCounterOnce(other, post);
+    await resolve(0, undefined);
+    expect(await first).toBeUndefined();
+    await resolve(1, 10);
+    expect(await second).toBe(10);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+  it('posts only the latest of several cues saved during an in-flight post, once', async () => {
+    const { postCounterOnce } = setup();
+    const { post, resolve } = deferredPost();
+    const postB = vi.fn(() => post());
+    const postC = vi.fn(() => post());
+
+    const first = postCounterOnce(cue, post);
+    const b = postCounterOnce(cue + 'REM b\n', postB);
+    const c = postCounterOnce(cue + 'REM c\n', postC);
+    const cAgain = postCounterOnce(cue + 'REM c\n', postC);
+    await resolve(0, 9);
+    await resolve(1, 11);
+    expect(await first).toBe(9);
+    expect(await b).toBeUndefined();
+    expect(await c).toBe(11);
+    expect(await cAgain).toBeUndefined();
+    expect(postB).not.toHaveBeenCalled();
+    expect(postC).toHaveBeenCalledTimes(1);
   });
   it('posts again after the in-flight post finished', async () => {
     const { postCounterOnce } = setup();

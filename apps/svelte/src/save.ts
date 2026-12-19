@@ -48,20 +48,32 @@ export function createLastPostedCue(getStorage: () => Storage | undefined = defa
 
 /**
  * Posts a saved cue to the counter at most once: a cue equal to the last one the API accepted is not posted again,
- * nor is any cue while a post is still in flight (e.g. a double click). A failed post is not recorded,
- * so saving the same cue again retries it.
+ * nor one equal to the cue whose post is still in flight (e.g. a double click). A different cue saved meanwhile
+ * waits for that post to settle and is posted then; only the latest such cue is kept, earlier ones resolve undefined.
+ * A failed post is not recorded, so saving the same cue again retries it.
  */
 export function createCounterPoster(lastPosted: ReturnType<typeof createLastPostedCue> = createLastPostedCue()) {
-  let inFlight = false;
+  let inFlight: { cue: string; settled: Promise<void> } | undefined;
+  let pendingCue: string | undefined;
   return async (cue: string, post: () => Promise<number | undefined>): Promise<number | undefined> => {
-    if (inFlight || lastPosted.get() === cue) return undefined;
-    inFlight = true;
+    if (lastPosted.get() === cue) return undefined;
+    while (inFlight) {
+      if (inFlight.cue === cue) return undefined;
+      pendingCue = cue;
+      await inFlight.settled;
+      if (pendingCue !== cue) return undefined; // a later save replaced it, or a double click already took it
+      pendingCue = undefined;
+      if (lastPosted.get() === cue) return undefined;
+    }
+    let settle: () => void = () => undefined;
+    inFlight = { cue, settled: new Promise<void>(resolve => (settle = resolve)) };
     try {
       const counter = await post();
       if (typeof counter === 'number') lastPosted.set(cue);
       return counter;
     } finally {
-      inFlight = false;
+      inFlight = undefined;
+      settle();
     }
   };
 }
