@@ -1,0 +1,158 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { ApiService } from './services';
+
+type Reply = { status: number; body: unknown };
+const ok = (body: unknown): Reply => ({ status: 200, body });
+const unauthorized: Reply = { status: 401, body: { error: 'unauthorized' } };
+
+/**
+ * Stubs fetch: each GET /api answers the next token (token-1, token-2, ...) and each /api/counter call takes the
+ * next reply from the given list. Returns the calls made, as "GET /api" or "POST /api/counter <token>".
+ */
+function stubApi(counterReplies: Reply[]) {
+  const calls: string[] = [];
+  let tokens = 0;
+  const fetchStub = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    if (url.endsWith('/api')) {
+      calls.push(`${method} /api`);
+      return new Response(JSON.stringify({ token: `token-${++tokens}` }));
+    }
+    const auth = (init?.headers as Record<string, string>).Authorization;
+    calls.push(`${method} /api/counter ${auth.replace('Bearer ', '')}`);
+    const reply = counterReplies.shift();
+    if (!reply) throw new Error('unexpected counter call');
+    return new Response(JSON.stringify(reply.body), { status: reply.status });
+  });
+  vi.stubGlobal('fetch', fetchStub);
+  return calls;
+}
+
+const payload = {
+  performer: 'Kreator',
+  title: 'Outcast',
+  fileName: 'outcast.aac',
+  fileType: 'AAC',
+  trackList: 'Forever',
+  regionsList: '',
+  cue: 'PERFORMER "Kreator"\n'
+};
+
+// vitest 0.25 has vi.stubGlobal but not vi.unstubAllGlobals
+const realFetch = globalThis.fetch;
+
+describe('ApiService', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('fetches the token once and reuses it', async () => {
+    const calls = stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
+    const api = new ApiService();
+
+    expect(await api.getCounter()).toBe(42);
+    expect(await api.postCounter(payload)).toBe(43);
+    expect(calls).toEqual(['GET /api', 'GET /api/counter token-1', 'POST /api/counter token-1']);
+  });
+
+  it('on a 401 to GET /api/counter, fetches a new token and retries once', async () => {
+    const calls = stubApi([ok({ counter: 42 }), unauthorized, ok({ counter: 43 })]);
+    const api = new ApiService();
+
+    expect(await api.getCounter()).toBe(42);
+    expect(await api.getCounter()).toBe(43);
+    expect(calls).toEqual([
+      'GET /api',
+      'GET /api/counter token-1',
+      'GET /api/counter token-1',
+      'GET /api',
+      'GET /api/counter token-2'
+    ]);
+  });
+
+  it('on a 401 to POST /api/counter, fetches a new token and retries once', async () => {
+    const calls = stubApi([unauthorized, ok({ counter: 43 })]);
+    const api = new ApiService();
+
+    expect(await api.postCounter(payload)).toBe(43);
+    expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api', 'POST /api/counter token-2']);
+  });
+
+  it('sends the payload again on the retry', async () => {
+    stubApi([unauthorized, ok({ counter: 43 })]);
+    await new ApiService().postCounter(payload);
+
+    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(posts).toHaveLength(2);
+    expect(posts.map(([, init]) => JSON.parse(init?.body as string))).toEqual([payload, payload]);
+    expect(posts.map(([, init]) => (init?.headers as Record<string, string>)['Content-Type'])).toEqual([
+      'application/json',
+      'application/json'
+    ]);
+  });
+
+  it('a second 401 to GET is not retried again, and gives no counter as before', async () => {
+    const calls = stubApi([unauthorized, unauthorized]);
+
+    expect(await new ApiService().getCounter()).toBeUndefined();
+    expect(calls).toEqual(['GET /api', 'GET /api/counter token-1', 'GET /api', 'GET /api/counter token-2']);
+  });
+
+  it('a second 401 to POST is not retried again and gives undefined, so the save stays retryable', async () => {
+    const calls = stubApi([unauthorized, unauthorized, ok({ counter: 43 })]);
+    const api = new ApiService();
+
+    expect(await api.postCounter(payload)).toBeUndefined();
+    expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api', 'POST /api/counter token-2']);
+
+    // the next save tries the new token first
+    expect(await api.postCounter(payload)).toBe(43);
+    expect(calls.slice(4)).toEqual(['POST /api/counter token-2']);
+  });
+
+  it('concurrent calls that all get a 401 share one token refetch', async () => {
+    const calls = stubApi([
+      unauthorized,
+      unauthorized,
+      unauthorized,
+      ok({ counter: 42 }),
+      ok({ counter: 43 }),
+      ok({ counter: 44 })
+    ]);
+    const api = new ApiService();
+
+    // all three are sent with token-1 and get a 401
+    const results = await Promise.all([api.getCounter(), api.postCounter(payload), api.postCounter(payload)]);
+
+    expect(results.sort()).toEqual([42, 43, 44]);
+    expect(calls.filter(call => call === 'GET /api')).toEqual(['GET /api', 'GET /api']);
+    expect(calls.filter(call => call.endsWith('token-1'))).toHaveLength(3);
+    expect(calls.filter(call => call.endsWith('token-2'))).toHaveLength(3);
+  });
+
+  it('a non-401 error does not refetch the token', async () => {
+    const calls = stubApi([
+      { status: 500, body: 'Internal Server Error' },
+      { status: 403, body: { error: 'forbidden' } }
+    ]);
+    const api = new ApiService();
+
+    expect(await api.postCounter(payload)).toBeUndefined();
+    expect(await api.getCounter()).toBeUndefined();
+    expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api/counter token-1']);
+  });
+
+  it('a failed token fetch is not kept: the next call fetches the token again', async () => {
+    const calls = stubApi([ok({ counter: 42 })]);
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const api = new ApiService();
+
+    expect(await api.getCounter()).toBe(0);
+    expect(await api.getCounter()).toBe(42);
+    expect(calls).toEqual(['GET /api', 'GET /api/counter token-1']);
+  });
+});

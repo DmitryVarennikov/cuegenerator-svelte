@@ -7,18 +7,26 @@ const pastWarningDelayMs = 1500;
 
 let posts: Request[];
 let failNextPosts: number;
+let tokensIssued: number;
+let expireNextPosts: number;
 
 /** Stubs the counter API (never bump the public counter from tests) and blocks analytics. */
 async function stubNetwork(page: Page) {
   posts = [];
   failNextPosts = 0;
+  tokensIssued = 0;
+  expireNextPosts = 0;
   await page.route(/google-analytics\.com|googletagmanager\.com|firebase(installations)?\.googleapis\.com/, route =>
     route.abort()
   );
-  await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api', route => route.fulfill({ json: { token: `test-token-${++tokensIssued}` } }));
   await page.route('**/api/counter', route => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: { counter: 42 } });
     posts.push(route.request());
+    if (expireNextPosts > 0) {
+      expireNextPosts--;
+      return route.fulfill({ status: 401, json: { error: 'unauthorized' } });
+    }
     if (failNextPosts > 0) {
       failNextPosts--;
       return route.fulfill({ status: 500, body: 'Internal Server Error' });
@@ -172,6 +180,23 @@ test('saving the same cue again retries a failed POST', async ({ page }) => {
   await saveAndPost(page);
   await expect(page.getByTitle('cues-counter')).toHaveText('44');
   expect(posts).toHaveLength(2);
+});
+
+test('a save whose token has expired gets a new token and is posted again', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTitle('cues-counter')).toHaveText('42');
+  await fillForm(page, 'Forever\nPhobia', '00:00:00\n03:23:00');
+
+  expireNextPosts = 1;
+  await saveAndPost(page);
+  // 44 only once the second POST, with the new token, has been accepted
+  await expect(page.getByTitle('cues-counter')).toHaveText('44');
+  expect(posts.map(post => post.headers().authorization)).toEqual(['Bearer test-token-1', 'Bearer test-token-2']);
+  expect(posts[1].postDataJSON()).toEqual(posts[0].postDataJSON());
+  expect(tokensIssued).toBe(2);
+
+  // the retried save counts as posted, so saving the same cue again will not post it
+  expect(await page.evaluate(() => window.localStorage.getItem('lastPostedCue'))).toContain('TITLE "Phobia"');
 });
 
 test('the save still downloads and posts when the local storage is full', async ({ page }) => {

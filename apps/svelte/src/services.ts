@@ -3,21 +3,49 @@ import { initializeAnalytics, logEvent } from 'firebase/analytics';
 import type { ApiRequest, ApiResponse, TimingWarning } from './types';
 import { firebaseConfig } from './config';
 
-class ApiService {
+// NOTE: exported only for the test purpose
+export class ApiService {
   private baseUrl = import.meta.env.VITE_API_BASE_URL;
-  private token?: string;
+  // one promise, so concurrent calls share a single token request
+  private token?: Promise<string>;
 
-  private async fetchToken(): Promise<string> {
+  private fetchToken(): Promise<string> {
     if (!this.token) {
-      const res = await fetch(this.baseUrl + '/api');
-      this.token = ((await res.json()) as ApiResponse['getToken']['body']).token;
+      const pending = fetch(this.baseUrl + '/api')
+        .then(res => res.json() as Promise<ApiResponse['getToken']['body']>)
+        .then(body => body.token);
+      this.token = pending;
+      // a failed or empty token is not kept: the next call asks for a new one
+      pending.then(
+        token => token || this.dropToken(pending),
+        () => this.dropToken(pending)
+      );
     }
     return this.token;
   }
+  /** Forgets the given token, unless another call already replaced it: concurrent 401s then refetch it only once. */
+  private dropToken(stale: Promise<string>) {
+    if (this.token === stale) this.token = undefined;
+  }
+  /**
+   * Sends the request with the token. The API answers 401 to an expired (after 1 hour) or invalid token: then the
+   * token is fetched again and the request sent once more, and whatever that second response is, it is returned.
+   */
+  private async authorizedFetch(
+    path: string,
+    init: { method?: 'POST'; headers?: Record<string, string>; body?: string } = {}
+  ) {
+    const send = (token: string) =>
+      fetch(this.baseUrl + path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
+    const token = this.fetchToken();
+    const res = await send(await token);
+    if (res.status !== 401) return res;
+    this.dropToken(token);
+    return send(await this.fetchToken());
+  }
   async getCounter(): Promise<number> {
     try {
-      const token = await this.fetchToken();
-      const res = await fetch(this.baseUrl + '/api/counter', { headers: { Authorization: `Bearer ${token}` } });
+      const res = await this.authorizedFetch('/api/counter');
       return ((await res.json()) as ApiResponse['getCounter']['body']).counter;
     } catch (e) {
       console.error(e);
@@ -26,9 +54,8 @@ class ApiService {
   }
   async postCounter(body: ApiRequest['postCounter']['payload']): Promise<number | undefined> {
     try {
-      const token = await this.fetchToken();
-      const res = await fetch(this.baseUrl + '/api/counter', {
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      const res = await this.authorizedFetch('/api/counter', {
+        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify(body)
       });
