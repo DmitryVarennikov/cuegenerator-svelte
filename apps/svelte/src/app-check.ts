@@ -45,21 +45,34 @@ export function createAppCheck(
 }
 
 /**
+ * How long a timed-out App Check attempt keeps later calls from waiting (see `createAppCheckTokenGetter`): just past
+ * the SDK's 60 s deadline for one exchange (`EXCHANGE_TOKEN_TIMEOUT` in `@firebase/app-check`). That deadline does not
+ * cover the SDK's open of IndexedDB, which has no timeout: if the open hangs, the attempt never settles. After this
+ * age the next call waits for a token again, with a fresh getToken, so a tab is not left without the header for the
+ * rest of its life (under enforcement it would be locked out).
+ */
+export const APP_CHECK_STALL_MAX_AGE_MS = 65_000;
+
+/**
  * Gives a function that resolves the current App Check token, or undefined (send the request without one) when there
  * is no App Check, getToken rejects (any SDK error), or no token comes within the timeout. It never rejects.
  *
  * Fail fast: once an attempt has timed out, later calls do not wait while it is still pending (reCAPTCHA stuck
- * loading); they go without a token at once. The SDK gives up on an attempt after 60 s at most; once it has settled,
- * the next call waits for a token again.
+ * loading); they go without a token at once. Once it has settled (the SDK gives up on an exchange after 60 s), or at
+ * the latest `APP_CHECK_STALL_MAX_AGE_MS` after it started, the next call waits for a token again.
  */
 export function createAppCheckTokenGetter(
   appCheck: AppCheck | undefined,
-  timeoutMs = APP_CHECK_TOKEN_TIMEOUT_MS
+  timeoutMs = APP_CHECK_TOKEN_TIMEOUT_MS,
+  stallMaxAgeMs = APP_CHECK_STALL_MAX_AGE_MS
 ): () => Promise<string | undefined> {
   if (!appCheck) return async () => undefined;
-  let stalled: Promise<unknown> | undefined;
+  // the timed-out attempt still pending, and when it started (wall clock, so that OS sleep counts too)
+  let stalled: { attempt: Promise<unknown>; startedAt: number } | undefined;
   return async () => {
-    if (stalled) return undefined;
+    if (stalled && Date.now() - stalled.startedAt < stallMaxAgeMs) return undefined;
+    stalled = undefined;
+    const startedAt = Date.now();
     // getToken(…, false) reuses the token the SDK holds; it rejects on any SDK error (reCAPTCHA, exchange, throttle)
     const attempt = Promise.resolve()
       .then(() => getToken(appCheck, false))
@@ -70,9 +83,11 @@ export function createAppCheckTokenGetter(
     const token = await Promise.race([attempt, timedOut]);
     clearTimeout(timer);
     if (token !== 'timeout') return token;
-    stalled = attempt;
+    const current = { attempt, startedAt };
+    stalled = current;
+    // a later attempt may have replaced this one (after the maximum age): leave that one alone
     void attempt.finally(() => {
-      if (stalled === attempt) stalled = undefined;
+      if (stalled === current) stalled = undefined;
     });
     return undefined;
   };

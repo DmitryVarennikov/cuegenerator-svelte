@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
 import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
-import { APP_CHECK_TOKEN_TIMEOUT_MS, createAppCheck, createAppCheckTokenGetter } from './app-check';
+import {
+  APP_CHECK_STALL_MAX_AGE_MS,
+  APP_CHECK_TOKEN_TIMEOUT_MS,
+  createAppCheck,
+  createAppCheckTokenGetter
+} from './app-check';
 
 vi.mock('firebase/app-check', () => ({
   initializeAppCheck: vi.fn(() => ({ kind: 'appCheck' })),
@@ -146,6 +151,55 @@ describe('createAppCheckTokenGetter', () => {
     await vi.advanceTimersByTimeAsync(0);
     vi.mocked(getToken).mockResolvedValueOnce({ token: 'late-token' });
     expect(await tokenGetter()).toBe('late-token');
+    expect(getToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a stuck attempt block the wait for 65 s at most by default (past the SDK's 60 s exchange deadline)", () => {
+    expect(APP_CHECK_STALL_MAX_AGE_MS).toBe(65_000);
+  });
+
+  it('after 65 s, a still-pending attempt no longer blocks: the next call waits for a fresh getToken', async () => {
+    // e.g. the SDK's IndexedDB open hangs: this getToken never settles
+    vi.mocked(getToken).mockImplementationOnce(never);
+    const tokenGetter = createAppCheckTokenGetter(appCheck);
+
+    const first = tokenGetter();
+    await vi.advanceTimersByTimeAsync(APP_CHECK_TOKEN_TIMEOUT_MS);
+    expect(await first).toBeUndefined();
+
+    // 1 ms before the maximum age (counted from the attempt's start): still no wait, no new getToken
+    await vi.advanceTimersByTimeAsync(APP_CHECK_STALL_MAX_AGE_MS - APP_CHECK_TOKEN_TIMEOUT_MS - 1);
+    expect(await tokenGetter()).toBeUndefined();
+    expect(getToken).toHaveBeenCalledOnce();
+
+    // at the maximum age: the call asks the SDK again and gets its token
+    await vi.advanceTimersByTimeAsync(1);
+    vi.mocked(getToken).mockResolvedValueOnce({ token: 'fresh-token' });
+    expect(await tokenGetter()).toBe('fresh-token');
+    expect(getToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('a stuck attempt that settles after a newer one has stalled does not end the newer stall', async () => {
+    let settleOld: (result: { token: string }) => void = () => undefined;
+    vi.mocked(getToken)
+      .mockImplementationOnce(() => new Promise(resolve => (settleOld = resolve)))
+      .mockImplementationOnce(never);
+    const tokenGetter = createAppCheckTokenGetter(appCheck);
+
+    const first = tokenGetter();
+    await vi.advanceTimersByTimeAsync(APP_CHECK_STALL_MAX_AGE_MS);
+    expect(await first).toBeUndefined();
+
+    // past the maximum age: a new attempt, which times out too and stalls in its turn
+    const second = tokenGetter();
+    await vi.advanceTimersByTimeAsync(APP_CHECK_TOKEN_TIMEOUT_MS);
+    expect(await second).toBeUndefined();
+    expect(getToken).toHaveBeenCalledTimes(2);
+
+    // the old attempt settles late: the new one is still pending, so calls still go at once, with no getToken
+    settleOld({ token: 'old-token' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await tokenGetter()).toBeUndefined();
     expect(getToken).toHaveBeenCalledTimes(2);
   });
 
