@@ -5,7 +5,7 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 ## Deploys
 
 - Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
-- Each pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
+- Each same-repo pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
 
 ## Git hooks (simple-git-hooks, installed by `npm ci`)
 
@@ -14,7 +14,7 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 
 ## Tests
 
-- `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there fails below it.
+- `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there (`jest --coverage`) fails below it. A partial run (`npx jest src/parser.test.ts`, `-t`, watch) skips coverage, so it does not trip the threshold.
 - `apps/svelte` uses vitest for unit tests and Playwright for end-to-end tests.
 
 ## Where code goes
