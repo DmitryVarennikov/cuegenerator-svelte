@@ -13,11 +13,13 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 - Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
 - Each same-repo pull request gets a Firebase preview channel URL (`.github/workflows/firebase-hosting-pull-request.yml`). Try UI changes there.
+- Both workflows deploy with `FirebaseExtended/action-hosting-deploy` (pinned by SHA). The root's `firebase-tools` (16, needs Node 22 or later) serves only the local `npm run deploy` (`pre-deploy`, then `firebase deploy --only hosting:cuegenerator-v3`) and `npm run preview` (a `tmp` preview channel).
 
 ## Git hooks (simple-git-hooks, installed by `npm ci`)
 
 - pre-commit runs `npm run format`.
 - pre-push runs the full `npm run pre-deploy`: lint, type checks and all tests, Playwright included. Pushes are slow and fail on lint errors.
+- The hooks live in the main checkout's `.git/hooks`, shared by every worktree, and the root `postinstall` (`npx simple-git-hooks`, then `npx playwright install --with-deps` for the e2e browsers) rewrites them on every `npm ci`. `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1 npm ci` leaves them alone.
 
 ## Tests
 
@@ -60,6 +62,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 - All timing and parsing logic belongs in `packages/core`, with tests. The app only renders what core returns.
 - The API base URL comes from `apps/svelte/.env.*` (`VITE_API_BASE_URL`).
 - Firebase is initialised once, in `apps/svelte/src/firebase.ts`: `firebaseApp`, from the `VITE_APP_*` config in `.env.production`, and `undefined` without it (development and test builds). Every Firebase service (analytics in `src/services.ts`, ...) is created on that app; nothing else calls `initializeApp`, and nothing logs the config.
+- The Firebase web SDK is `firebase` 13, used only for Analytics (`initializeAnalytics`, `logEvent`); it ships in its own chunk of about 45 kB (15 kB gzip). Since 11.8 a `FirebaseApp`'s `automaticDataCollectionEnabled` defaults to `true`; only App Check and AI Logic read it.
 
 ## Conventions
 
