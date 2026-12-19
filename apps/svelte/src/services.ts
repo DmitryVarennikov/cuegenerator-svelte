@@ -55,7 +55,7 @@ class AnalyticService {
     }
   }
 
-  private static areOptions = (options: {}) => !Object.values(options).every(v => !v);
+  private static areOptions = (options: FirebaseOptions) => !Object.values(options).every(v => !v);
   private logEvent(event: AnalyticsEvent, params?: Record<string, string>) {
     if (this.analytics) logEvent<AnalyticsEvent>(this.analytics, event, params);
   }
