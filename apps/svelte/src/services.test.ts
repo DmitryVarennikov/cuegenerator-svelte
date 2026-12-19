@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
-import type { Analytics } from 'firebase/analytics';
-import { ApiService } from './services';
+import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytics';
+import { AnalyticService, ApiService } from './services';
 
-// vitest 0.25 applies this to modules imported after vi.resetModules(), not to the static imports above
 vi.mock('firebase/analytics', () => ({ initializeAnalytics: vi.fn(), logEvent: vi.fn() }));
 
 type Reply = { status: number; body: unknown };
@@ -43,15 +42,12 @@ const payload = {
   cue: 'PERFORMER "Kreator"\n'
 };
 
-// vitest 0.25 has vi.stubGlobal but not vi.unstubAllGlobals
-const realFetch = globalThis.fetch;
-
 describe('ApiService', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
-    globalThis.fetch = realFetch;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -165,18 +161,12 @@ describe('ApiService', () => {
 describe('AnalyticService', () => {
   const app = { name: '[DEFAULT]' } as FirebaseApp;
   const analytics = { app } as Analytics;
-  /** Imports AnalyticService afresh, so that it uses the mocked firebase/analytics. */
-  async function load() {
-    vi.resetModules();
-    const { initializeAnalytics, logEvent } = await import('firebase/analytics');
+  beforeEach(() => {
     vi.mocked(initializeAnalytics).mockClear().mockReturnValue(analytics);
     vi.mocked(logEvent).mockClear();
-    const { AnalyticService } = await import('./services');
-    return { AnalyticService, initializeAnalytics, logEvent };
-  }
+  });
 
-  it('initialises analytics on the given Firebase app and logs the events with their params', async () => {
-    const { AnalyticService, initializeAnalytics, logEvent } = await load();
+  it('initialises analytics on the given Firebase app and logs the events with their params', () => {
     const service = new AnalyticService(app);
     expect(initializeAnalytics).toHaveBeenCalledOnce();
     expect(initializeAnalytics).toHaveBeenCalledWith(app);
@@ -191,8 +181,7 @@ describe('AnalyticService', () => {
     ]);
   });
 
-  it('without a Firebase app (no config), initialises nothing and logs nothing', async () => {
-    const { AnalyticService, initializeAnalytics, logEvent } = await load();
+  it('without a Firebase app (no config), initialises nothing and logs nothing', () => {
     const service = new AnalyticService(undefined);
     service.logCueFileSaved();
     service.logPrevCueLoaded();
