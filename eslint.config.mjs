@@ -35,7 +35,21 @@ export default defineConfig([
     rules: {
       // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
       // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
-      'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
+      'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
+      // legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all, so ban the import
+      // (callback props replace it)
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'svelte',
+              importNames: ['createEventDispatcher'],
+              message: 'Deprecated in Svelte 5: take a callback prop instead.'
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -47,6 +61,11 @@ export default defineConfig([
         // as vite.config.ts compiles every component of the app (there is no svelte.config.js to read it from)
         svelteFeatures: { runes: true }
       }
+    },
+    rules: {
+      // every compiler warning is an error, so legacy syntax that runes mode only warns about (`on:click`,
+      // `<slot />`) fails lint; eslint-plugin-svelte 3 no longer has this rule in recommended
+      'svelte/valid-compile': 'error'
     }
   },
 
