@@ -1,3 +1,6 @@
+import type { CueDiagnostics } from '@cuegenerator-v2/core';
+export type { CueDiagnostics, TimingWarning } from '@cuegenerator-v2/core';
+
 export type CueInputState = {
   performer: string;
   title: string;
@@ -6,7 +9,7 @@ export type CueInputState = {
   trackList: string;
   regionsList: string;
 };
-export type CueOutputState = { cue: string };
+export type CueOutputState = { cue: string; diagnostics?: CueDiagnostics };
 export type CueState = { input: CueInputState; output: CueOutputState };
 
 export type ApiResponse = {
@@ -16,6 +19,14 @@ export type ApiResponse = {
 };
 export type ApiRequest = {
   postCounter: {
-    payload: { performer: string; title: string; fileName: string; cue: string };
+    payload: {
+      performer: string;
+      title: string;
+      fileName: string;
+      cue: string;
+      clientId?: string;
+      appVersion?: string;
+      diagnostics?: CueDiagnostics;
+    };
   };
 };

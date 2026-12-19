@@ -7,8 +7,12 @@ export const cueStore = writable<CueState | undefined>(undefined);
 export const cueHistoryKey = 'cueHistory';
 export function createCueHistoryStore(stackLimit = 10) {
   let initCueState = [];
-  if (browser && window.localStorage.getItem(cueHistoryKey))
-    initCueState = JSON.parse(localStorage.getItem(cueHistoryKey)!);
+  try {
+    if (browser && window.localStorage.getItem(cueHistoryKey))
+      initCueState = JSON.parse(localStorage.getItem(cueHistoryKey)!);
+  } catch {
+    // no (readable) local storage: the history lives in memory only
+  }
 
   const { subscribe, update } = writable<Array<CueState>>(initCueState);
   return {
@@ -16,7 +20,11 @@ export function createCueHistoryStore(stackLimit = 10) {
       subscribe((stack: Array<CueState>) => {
         cb(stack[0]);
         // store updated value in the local storage
-        if (browser) window.localStorage.setItem(cueHistoryKey, JSON.stringify(stack));
+        try {
+          if (browser) window.localStorage.setItem(cueHistoryKey, JSON.stringify(stack));
+        } catch {
+          // e.g. QuotaExceededError: the history lives in memory only
+        }
       }),
     set: (cue: CueState) => update(stack => [cue, ...(stack.length > stackLimit ? stack.slice(0, stackLimit) : stack)])
   };
