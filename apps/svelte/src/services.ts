@@ -1,7 +1,7 @@
-import { initializeApp, type FirebaseOptions } from 'firebase/app';
-import { initializeAnalytics, logEvent } from 'firebase/analytics';
+import type { FirebaseApp } from 'firebase/app';
+import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytics';
 import type { ApiRequest, ApiResponse, TimingWarning } from './types';
-import { firebaseConfig } from './config';
+import { firebaseApp } from './firebase';
 
 // NOTE: exported only for the test purpose
 export class ApiService {
@@ -73,16 +73,14 @@ export enum AnalyticsEvent {
   TIMING_WARNING_SHOWN = 'timing_warning_shown'
 }
 
-class AnalyticService {
-  private analytics;
-  constructor(options: FirebaseOptions) {
-    if (AnalyticService.areOptions(options)) {
-      const app = initializeApp(options);
-      this.analytics = initializeAnalytics(app);
-    }
+// NOTE: exported only for the test purpose
+export class AnalyticService {
+  private analytics?: Analytics;
+  /** Without a Firebase app (no Firebase config) nothing is initialised and no event is logged. */
+  constructor(app: FirebaseApp | undefined) {
+    if (app) this.analytics = initializeAnalytics(app);
   }
 
-  private static areOptions = (options: FirebaseOptions) => !Object.values(options).every(v => !v);
   private logEvent(event: AnalyticsEvent, params?: Record<string, string>) {
     if (this.analytics) logEvent<AnalyticsEvent>(this.analytics, event, params);
   }
@@ -98,4 +96,4 @@ class AnalyticService {
 }
 
 export const apiService = new ApiService();
-export const analyticService = new AnalyticService(firebaseConfig);
+export const analyticService = new AnalyticService(firebaseApp);
