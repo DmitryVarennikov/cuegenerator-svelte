@@ -1,4 +1,4 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   import { onDestroy } from 'svelte';
   import type { TimingWarning } from '../types';
   import { analyticService } from '../services';
@@ -6,16 +6,20 @@
 </script>
 
 <script lang="ts">
-  export let timingWarning: TimingWarning = 'none';
-  export let durationsConverted = false;
+  let {
+    timingWarning = 'none',
+    durationsConverted = false
+  }: { timingWarning?: TimingWarning; durationsConverted?: boolean } = $props();
 
-  let shownWarning: TimingWarning = 'none';
+  let shownWarning: TimingWarning = $state('none');
   const track = createTimingWarningTracker(warning => analyticService.logTimingWarningShown(warning));
   const shown = createShownTimingWarning(warning => {
     shownWarning = warning;
     track(warning);
   });
-  $: shown.update(timingWarning);
+  $effect(() => {
+    shown.update(timingWarning);
+  });
   onDestroy(shown.destroy);
 </script>
 

@@ -7,6 +7,11 @@ const config = {
   // for more information about preprocessors
   preprocess: vitePreprocess(),
 
+  compilerOptions: {
+    // every component of the app in runes mode; libraries keep the mode they were written in
+    runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
+  },
+
   kit: {
     adapter: adapter({
       pages: 'public',

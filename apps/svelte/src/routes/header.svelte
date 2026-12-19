@@ -1,4 +1,4 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   import { onMount } from 'svelte';
   import { apiCueCounterStore } from '../stores';
   import { apiService } from '../services';

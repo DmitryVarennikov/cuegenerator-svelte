@@ -1,5 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Header from './header.svelte';
+
+  let { children }: { children: Snippet } = $props();
 </script>
 
 <svelte:head>
@@ -8,7 +11,7 @@
 
 <div class="container">
   <Header />
-  <slot />
+  {@render children()}
 </div>
 
 <style>
