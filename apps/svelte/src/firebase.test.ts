@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { initializeApp } from 'firebase/app';
+import { createFirebaseApp } from './firebase';
 
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({ name: '[DEFAULT]' })) }));
 vi.mock('firebase/analytics', () => ({ initializeAnalytics: vi.fn(() => ({ kind: 'analytics' })), logEvent: vi.fn() }));
@@ -16,30 +18,26 @@ const emptyConfig = Object.fromEntries(Object.keys(config).map(key => [key, unde
 
 describe('createFirebaseApp', () => {
   beforeEach(() => {
-    vi.resetModules();
+    vi.mocked(initializeApp).mockClear();
   });
 
-  it('initialises a Firebase app from the config', async () => {
-    const { createFirebaseApp } = await import('./firebase');
-    const { initializeApp } = await import('firebase/app');
-    vi.mocked(initializeApp).mockClear();
-
+  it('initialises a Firebase app from the config', () => {
     expect(createFirebaseApp(config)).toEqual({ name: '[DEFAULT]' });
     expect(initializeApp).toHaveBeenCalledOnce();
     expect(initializeApp).toHaveBeenCalledWith(config);
   });
 
-  it('gives no app without a config (development and test builds)', async () => {
-    const { createFirebaseApp } = await import('./firebase');
-    const { initializeApp } = await import('firebase/app');
-    vi.mocked(initializeApp).mockClear();
-
+  it('gives no app without a config (development and test builds)', () => {
     expect(createFirebaseApp(emptyConfig)).toBeUndefined();
     expect(createFirebaseApp({})).toBeUndefined();
     expect(initializeApp).not.toHaveBeenCalled();
   });
 });
 
+/**
+ * These run the site's modules afresh with a Firebase config (the test build has none): their imports below are
+ * dynamic, after vi.resetModules(), and so are those of the mocked packages, whose mocks are then new too.
+ */
 describe('the site with a Firebase config', () => {
   let log: ReturnType<typeof vi.spyOn>;
   beforeEach(async () => {
