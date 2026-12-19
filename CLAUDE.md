@@ -20,9 +20,18 @@ Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an opti
 ## Tests
 
 - `packages/core` uses jest with an enforced 100% coverage threshold (statements, branches, functions, lines): `npm test` there (`jest --coverage`) fails below it. A partial run (`npx jest src/parser.test.ts`, `-t`, watch) skips coverage, so it does not trip the threshold.
-- `apps/svelte` uses vitest (3) for unit tests and Playwright for end-to-end tests. `vi.mock` of a package applies to the test file's static imports too (see `src/services.test.ts`). Only to run a module's top-level code again, such as with another config, call `vi.resetModules()` and import it with `await import()` (see `src/firebase.test.ts`).
+- `apps/svelte` uses vitest (5) for unit tests and Playwright for end-to-end tests. `vi.mock` of a package applies to the test file's static imports too (see `src/services.test.ts`). Only to run a module's top-level code again, such as with another config, call `vi.resetModules()` and import it with `await import()` (see `src/firebase.test.ts`).
 - Types: `npm run check` at the root (turbo builds `packages/core` first: the app resolves core through its `build/`, so svelte-check run alone on a fresh checkout fails). `pre-deploy`, so CI and pre-push, runs it after the app build and before the tests: svelte-kit sync, `vite build` and the Playwright web server all rewrite `.svelte-kit/`, so these must not overlap.
 - A save of the same cue while its POST is in flight is skipped (double-click guard, `apps/svelte/src/save.ts`). An e2e test that saves twice must wait until the first POST has settled; when nothing on the page shows that, retry the save (`expect(...).toPass()`).
+
+## The app (Svelte 5, SvelteKit 3)
+
+- Every component of the app compiles in runes mode (`compilerOptions.runes` in `apps/svelte/vite.config.ts`): `$props`, `$state`, `$derived`, `$effect`, `onclick=`, callback props and `{@render children()}`. Legacy syntax (`export let`, `$:`, `on:`, `createEventDispatcher`, `<slot>`) fails the build.
+- SvelteKit 3 has no `svelte.config.js`: the Kit options, the adapter (`adapter-static`, written to `apps/svelte/public`) and the preprocessor are passed to `sveltekit()` in `vite.config.ts`. `tsconfig.json` extends `$app/tsconfig`, which `svelte-kit sync` writes to `apps/svelte/node_modules/$app`.
+- The form shows the cue it is mounted with: "Load my prev Cue" remounts it through a `{#key}` bumped on every load (`src/routes/+page.svelte`), since Svelte 5 does not re-apply an unchanged prop.
+- TypeScript: the app declares 6 (SvelteKit 3 wants it), `packages/core` 5.9 (ts-jest 29 wants < 6). The root `node_modules` holds core's 5.9, and svelte-check, hoisted there, type-checks the app with it.
+- Prettier: the app is on Prettier 3 (prettier-plugin-svelte 3 needs it), `packages/core` still declares Prettier 2, so the pre-commit `npm run format` does not reformat core.
+- The root `devDependencies` on `picomatch` 4, `yaml` 2 and `@typescript-eslint/types` 8 only hoist the versions that optional peers (svelte-check's fdir, Vite, svelte's esrap) want, so `npm ls --all` passes; `overrides` cannot do it. They can go once nothing needs the old majors (jest's micromatch, eslint-plugin-svelte 2, typescript-eslint 5).
 
 ## Where code goes
 
