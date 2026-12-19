@@ -2,6 +2,11 @@
 
 Monorepo (npm workspaces + turbo): `packages/core` turns a tracklist and an optional Timings box into a .cue file; `apps/svelte` is the SvelteKit site that consumes core's build.
 
+## Node
+
+- Node 24, pinned in `.nvmrc` at the repo root: run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`); change them and `.nvmrc` together.
+- Node only builds and tests the site; the deployed site is static (SvelteKit `adapter-static` on Firebase Hosting).
+
 ## Deploys
 
 - Every push to `main` deploys the site live (`.github/workflows/firebase-hosting-merge.yml`).
