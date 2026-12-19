@@ -23,6 +23,7 @@ export default defineConfig([
       `${app}/public/`,
       `${app}/test-results/`,
       `${app}/playwright-report/`,
+      `${app}/coverage/`,
       `${core}/coverage/`
     ]
   },

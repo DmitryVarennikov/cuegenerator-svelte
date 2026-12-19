@@ -3,6 +3,7 @@ node_modules
 /public
 /.svelte-kit
 /package
+/coverage
 # Playwright output
 /test-results
 /playwright-report
