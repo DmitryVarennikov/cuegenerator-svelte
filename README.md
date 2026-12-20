@@ -34,7 +34,7 @@ Please create [a new issue](https://github.com/dVaffection/cuegenerator-svelte/i
 
 # For developers
 
-This is a [BFF](https://github.com/DmitryVarennikov/cuegenerator-server).
+The site saves cues and reads the counter through a small API, served on the same origin at `/api`; its code is in a separate, private repository.
 
 ## How to release
 
