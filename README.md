@@ -4,7 +4,7 @@ A small utility which facilitates creating cue files from track lists.
 
 # How to report bugs
 
-Please create [a new issue](https://github.com/dVaffection/cuegenerator-svelte/issues) in this repository and leave as many details as possible.
+Use the **Feedback** link at the top of [cuegenerator.net](https://cuegenerator.net): no account needed, plain English is fine. If you're on GitHub, you can also create [a new issue](https://github.com/DmitryVarennikov/cuegenerator-svelte/issues) in this repository. Either way, leave as many details as possible.
 
 # Documentation
 
