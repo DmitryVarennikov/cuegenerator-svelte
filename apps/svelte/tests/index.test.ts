@@ -5,6 +5,17 @@ test('index page expects a counter', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTitle('cues-counter')).toBeVisible();
 });
+test('the Feedback link opens the Google Form in a new tab', async ({ page }) => {
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Feedback' });
+  await expect(link).toHaveAttribute('href', /^https:\/\/(forms\.gle|docs\.google\.com\/forms)\//);
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+});
+test('the help page has the Feedback link too', async ({ page }) => {
+  await page.goto('/help');
+  await expect(page.getByRole('link', { name: 'Feedback' })).toBeVisible();
+});
 test('save cue to file button is disabled', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('input[type=button]', { hasText: 'Save Cue to file' })).toBeDisabled();
