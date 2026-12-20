@@ -8,7 +8,7 @@ test('index page expects a counter', async ({ page }) => {
 test('the Feedback link opens the Google Form in a new tab', async ({ page }) => {
   await page.goto('/');
   const link = page.getByRole('link', { name: 'Feedback' });
-  await expect(link).toHaveAttribute('href', /^https:\/\/(forms\.gle|docs\.google\.com\/forms)\//);
+  await expect(link).toHaveAttribute('href', 'https://forms.gle/kqQSZgrCLFnGG7rD7');
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });

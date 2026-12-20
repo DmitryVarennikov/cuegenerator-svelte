@@ -5,7 +5,7 @@
 
   // A Google Form: anyone can leave feedback in plain English, without a GitHub account,
   // and it adds nothing to the API or Firestore.
-  const feedbackFormUrl = 'https://forms.gle/TODO';
+  const feedbackFormUrl = 'https://forms.gle/kqQSZgrCLFnGG7rD7';
 </script>
 
 <script lang="ts">
