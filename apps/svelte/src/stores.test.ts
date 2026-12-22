@@ -55,3 +55,11 @@ describe('createCueHistoryStore', () => {
     expect(setItem).toHaveBeenLastCalledWith(cueHistoryKey, JSON.stringify([cueState]));
   });
 });
+
+describe('apiCueCounterStore', () => {
+  it('holds no count until one has loaded, so no "0" is ever shown', async () => {
+    vi.resetModules();
+    const { apiCueCounterStore } = await import('./stores');
+    expect(get(apiCueCounterStore)).toBeUndefined();
+  });
+});

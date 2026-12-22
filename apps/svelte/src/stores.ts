@@ -31,4 +31,5 @@ export function createCueHistoryStore(stackLimit = 10) {
 }
 export const cueHistoryStore = createCueHistoryStore();
 
-export const apiCueCounterStore = writable<number>(0);
+// undefined until a real count has loaded, and when none can be: the counter is not shown then
+export const apiCueCounterStore = writable<number | undefined>(undefined);

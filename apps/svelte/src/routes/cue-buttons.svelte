@@ -8,6 +8,7 @@
   import { buildCounterPayload, createCounterPoster, isSameCue } from '../save';
 
   const postCounterOnce = createCounterPoster();
+  const revokeObjectUrlAfterMs = 1000;
 </script>
 
 <script lang="ts">
@@ -19,12 +20,15 @@
   const prevCueState = $derived($cueHistoryStore);
 
   const saveCueAsFile = (cue: string, fileName: string) => {
-    const blob = new Blob([cue], { type: 'octet/stream' });
+    // the cue text as UTF-8: the Blob's bytes are the text's, the type only names them
+    const blob = new Blob([cue], { type: 'text/plain;charset=utf-8' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = makeCueFileName(fileName);
     a.click();
+    // the click has started the download; free the Blob a little later (some browsers read the URL asynchronously)
+    setTimeout(() => window.URL.revokeObjectURL(url), revokeObjectUrlAfterMs);
   };
 
   const onSaveCueToFileClick = async () => {

@@ -20,6 +20,10 @@
     --primary-color: #fff9e6;
     --secondary-color: #fcdf79;
     --tertiary-color: #4d4d4d;
+    /* the keyboard focus ring: the accent on the dark page (6.4:1 to --tertiary-color) */
+    --focus-ring-color: var(--secondary-color);
+    /* where the ring sits on a light background (cream or the accent) */
+    --focus-ring-color-on-light: #000;
   }
   :global(body) {
     margin: 0;
@@ -32,6 +36,11 @@
   :global(a) {
     color: var(--secondary-color);
   }
+  /* every link and control shows where the keyboard is; a light background sets --focus-ring-color-on-light instead */
+  :global(:focus-visible) {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
   .container {
     margin: auto;
     margin-top: 2em;
@@ -39,5 +48,14 @@
     max-width: 1024px;
     /* this is an approximate subtraction */
     height: calc(100vh - 2em - 2em - 1em - 2em - 4em);
+  }
+  /* one column on narrow screens: the page grows with its content, with a margin off the screen's edges */
+  @media (max-width: 760px) {
+    .container {
+      box-sizing: border-box;
+      height: auto;
+      margin-top: 1em;
+      padding: 0 0.75em 1em;
+    }
   }
 </style>

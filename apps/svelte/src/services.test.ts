@@ -155,6 +155,26 @@ describe('ApiService', () => {
     expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api/counter token-1']);
   });
 
+  it('gives no count, never 0, when the answer has none: a 0, a non-number, null or an empty body', async () => {
+    stubApi([ok({ counter: 0 }), ok({ counter: '42' }), ok(null), ok({})]);
+    const api = new ApiService();
+
+    for (let i = 0; i < 4; i++) expect(await api.getCounter()).toBeUndefined();
+  });
+
+  it('gives no count when the answer is not JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/api')
+          ? new Response(JSON.stringify({ token: 'token-1' }))
+          : new Response('<html>Bad Gateway</html>', { status: 502 })
+      )
+    );
+
+    expect(await new ApiService().getCounter()).toBeUndefined();
+  });
+
   it('with an empty base (the default), calls the API on the same origin with relative URLs', async () => {
     stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
     const api = new ApiService('');
@@ -204,7 +224,7 @@ describe('ApiService', () => {
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const api = new ApiService();
 
-    expect(await api.getCounter()).toBe(0);
+    expect(await api.getCounter()).toBeUndefined();
     expect(await api.getCounter()).toBe(42);
     expect(calls).toEqual(['GET /api', 'GET /api/counter token-1']);
   });

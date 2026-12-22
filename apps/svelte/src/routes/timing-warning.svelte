@@ -60,6 +60,9 @@
     color: var(--tertiary-color);
     font-weight: bold;
   }
+  .warning a:focus-visible {
+    outline-color: var(--focus-ring-color-on-light);
+  }
   .notice {
     border: 1px solid var(--secondary-color);
   }

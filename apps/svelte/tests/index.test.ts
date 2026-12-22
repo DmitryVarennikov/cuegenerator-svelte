@@ -2,8 +2,10 @@ import { expect, test } from './fixtures';
 // import { cueHistoryKey } from '../src/stores';
 
 test('index page expects a counter', async ({ page }) => {
+  await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/counter', route => route.fulfill({ json: { counter: 42 } }));
   await page.goto('/');
-  await expect(page.getByTitle('cues-counter')).toBeVisible();
+  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
 });
 test('the Feedback link opens the Google Form in a new tab', async ({ page }) => {
   await page.goto('/');

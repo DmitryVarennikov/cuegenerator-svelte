@@ -49,7 +49,7 @@
     </select>
     <label for="trackList">Tracklist:</label>
     <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList}></textarea>
-    <label for="regionsList">Timings: <sup><a target="_blank" href="/help" tabindex="-1">Help</a></sup></label>
+    <label for="regionsList">Timings: <sup><a target="_blank" href="/help">Help</a></sup></label>
     <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList}></textarea>
   </section>
   <section class="panel panel-right">
@@ -57,7 +57,7 @@
       timingWarning={diagnostics?.timingWarning ?? 'none'}
       durationsConverted={diagnostics?.durationsConverted ?? false}
     />
-    <textarea id="cue" readonly value={cue}></textarea>
+    <textarea id="cue" readonly wrap="off" value={cue}></textarea>
   </section>
 </div>
 
@@ -99,14 +99,35 @@
   label sup {
     font-size: 0.7em;
   }
-  select:focus,
-  textarea:focus,
-  input:focus {
-    outline: none;
+  /* the rows are 0.2em apart: a ring 1px off the field stays clear of the next one */
+  select:focus-visible,
+  textarea:focus-visible,
+  input:focus-visible {
+    outline-offset: 1px;
   }
   #cue {
     background-image: url(/images/read-only.gif);
     background-position: 50%;
     background-repeat: no-repeat;
+    /* a cue line never wraps: the box scrolls sideways instead */
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow-x: auto;
+  }
+  /* one column on narrow screens: the form first, the cue after it */
+  @media (max-width: 760px) {
+    .container {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+    }
+    .panel-left {
+      grid-template-columns: 100px minmax(0, 1fr);
+    }
+    #trackList {
+      height: 12em;
+    }
+    #cue {
+      height: 24em;
+    }
   }
 </style>
