@@ -6,7 +6,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 ## Node
 
-- Node 24, pinned in `.nvmrc` at the repo root (`24.24`, the newest 24.x installed with nvm): run `nvm use` there before `npm ci` or any script. Both GitHub workflows use the same major (`actions/setup-node`, `node-version: 24`, which gives the newest 24.x); change them and `.nvmrc` together.
+- Node 24, pinned in `.nvmrc` at the repo root (`24.24`, the newest 24.x installed with nvm): run `nvm use` there before `npm ci` or any script. Both GitHub workflows read it too (`actions/setup-node` `node-version-file: .nvmrc`).
 - The floor is Node 24.12.0: firebase 13's `@firebase/*` packages declare `engines.node >=24.12.0`, so the root `package.json` declares it too, and the root `.npmrc` sets `engine-strict=true`: `npm ci` on an older Node fails with `EBADENGINE` instead of warning. A few optional dependencies of firebase-tools (`re2`, through `superstatic`) want 24.15 or later; below that npm skips them and still installs.
 - Node only builds and tests the site; the deployed site is static (SvelteKit `adapter-static` on Firebase Hosting).
 
@@ -50,6 +50,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 ## Lint and format
 
+- `npm run lint` needs `pipx` and `go` on the machine (`brew install pipx go`): its `lint:workflows` runs pinned zizmor and actionlint on `.github/workflows` (unpinned actions, template injection, broad permissions, persisted credentials).
 - `npm run lint` at the root first checks the root's own config files (`lint:root`: `prettier --check` and `eslint` on `*.{js,mjs,cjs,ts,mts,cts}`, so `eslint.config.mjs` itself, with the root `.prettierrc`), then runs each workspace's `lint`: `prettier --check . && eslint .`. `npm run format` covers the same files. Both are part of `pre-deploy`, so CI and pre-push fail on either.
 - ESLint 10 with one flat config for both workspaces, `eslint.config.mjs` at the root; there is no `.eslintrc*` or `.eslintignore` (ignores are in the config). ESLint looks the config up from each linted file's directory, so `eslint .` run in a workspace finds it. All ESLint packages are root `devDependencies`, since the config imports them from there.
   - Both workspaces lint `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` and `.cts` (`.cjs` and core's `.js` as CommonJS, `require()` allowed); the app also `.svelte` and rune modules (`.svelte.ts`, parsed with the TypeScript parser).
