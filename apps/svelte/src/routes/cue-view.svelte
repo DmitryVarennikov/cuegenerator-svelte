@@ -54,6 +54,11 @@
   };
   const onscroll = () => {
     if (pointer) onhover(trackOf(document.elementFromPoint(pointer.x, pointer.y)));
+    // a reveal's smooth scroll only ever closes in on its target: farther from it, the box was scrolled by someone else
+    if (heading === undefined || !element) return;
+    const left = Math.abs(element.scrollTop - heading);
+    if (left > toGo + 1) heading = undefined;
+    else toGo = left;
   };
   /** Typing in the tracklist: its caret takes over, and the pointer here lights nothing until it moves again. */
   export function releasePointer() {
@@ -67,6 +72,7 @@
   const isSelectAll = ({ key, code }: KeyboardEvent) =>
     key.toLowerCase() === 'a' || (code === 'KeyA' && !/^[a-z]$/i.test(key));
   const onkeydown = (event: KeyboardEvent) => {
+    userScrolls();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !isSelectAll(event)) return;
     event.preventDefault();
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
@@ -99,17 +105,53 @@
     settled = now;
     settledTracks = tracks;
   });
+  // where a smooth scroll to a block lit before is taking the box, until it gets there: the next reveal is measured
+  // from there, not from the box's scrollTop on the way (which also lags behind the scroll under load). A block in
+  // view at that moment would else be left alone, and the scroll still under way would carry it out of view. Kept only
+  // where the browser tells the scroll's end (`scrollend`), and dropped when the user scrolls the box. A `scrollend`
+  // short of the target may be a replaced scroll's, with this one still on its way: the target goes only once the box
+  // stays put (this scroll cut short by one the box hears no input for: a script, find in page)
+  let heading: number | undefined;
+  // how far the box was from `heading` at its last scroll (counted from the first scroll on: the box's scrollTop lags,
+  // and a scroll replaced in another direction may still move it on for a frame)
+  let toGo = Infinity;
+  const onscrollend = () => {
+    const box = element;
+    const target = heading;
+    if (target === undefined || !box) return;
+    const at = box.scrollTop;
+    if (Math.abs(at - Math.min(target, box.scrollHeight - box.clientHeight)) < 1) heading = undefined;
+    else
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (heading === target && box.scrollTop === at) heading = undefined;
+        })
+      );
+  };
+  // the user scrolls the box (the wheel, a key, the scrollbar, a touch): a reveal's scroll still under way gives way to
+  // theirs (Chromium would carry on with it after the wheel or a scrollbar click), and its target goes with it
+  const userScrolls = () => {
+    if (heading === undefined || !element) return;
+    heading = undefined;
+    element.scrollTo({ top: element.scrollTop, behavior: 'instant' });
+  };
   function revealBlock(track: number | undefined) {
     if (track === undefined || !element) return;
     const block = element.querySelector<HTMLElement>(`[data-track="${track}"]`);
     if (!block) return;
     const style = getComputedStyle(element);
     const top = revealScrollTop(
-      element,
+      { scrollTop: heading ?? element.scrollTop, clientHeight: element.clientHeight },
       { top: block.offsetTop, height: block.offsetHeight },
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
-    if (top !== undefined) element.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
+    if (top === undefined) return;
+    // under a pixel away there is nothing to animate (and no scroll, so no end): an instant scroll still ends any
+    // smooth one under way
+    const smooth = !reducedMotion() && Math.abs(top - element.scrollTop) >= 1;
+    heading = smooth && 'onscrollend' in element ? top : undefined;
+    toGo = Infinity;
+    element.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
   }
 </script>
 
@@ -132,6 +174,10 @@
   {onpointermove}
   {onpointerleave}
   {onscroll}
+  {onscrollend}
+  onwheel={userScrolls}
+  onpointerdown={userScrolls}
+  ontouchstart={userScrolls}
   {onkeydown}
   {oncopy}
 >

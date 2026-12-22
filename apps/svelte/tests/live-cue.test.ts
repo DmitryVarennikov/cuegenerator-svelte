@@ -204,6 +204,9 @@ test('copying part of the cue, across lines and blocks, gives exactly that part 
 test('the browser’s own text of a selection in the cue is the cue’s, with no line added for the elements', async ({
   page
 }) => {
+  // the text, not the motion: the caret's track scrolls the cue to its block, and boxes measured while that smooth
+  // scroll is under way would start the drag on another line
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await fillForm(page);
@@ -610,6 +613,9 @@ const lit = (page: Page) =>
   }));
 
 test('a scroll under a still pointer lights the line, or the block, that comes under it', async ({ page }) => {
+  // what is lit, not the motion: each line lit scrolls the cue to its block, and a smooth scroll still under way would
+  // undo the test's own reset of the cue's scroll below
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await fillForm(page, sixtyTracks);
@@ -673,6 +679,154 @@ test('the cue stays where the user scrolled it when a hover over it ends', async
   await page.waitForTimeout(600);
   expect(await cueBox(page).evaluate(el => el.scrollTop)).toBe(scrolled);
   await expect(block(page, 59)).toBeInViewport();
+});
+
+/** The cue's scrollTop once it has stayed put for ten frames: no scroll under way. */
+const settledScrollTop = (page: Page) =>
+  cueBox(page).evaluate(
+    el =>
+      new Promise<number>(resolve => {
+        let last = el.scrollTop;
+        let still = 0;
+        const tick = () => {
+          if (el.scrollTop !== last) [last, still] = [el.scrollTop, 0];
+          else if (++still === 10) return resolve(last);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })
+  );
+/** Puts the caret of the tracklist (focused) at the start of `line`. */
+const caretToLine = (page: Page, line: number) =>
+  page.getByLabel('Tracklist:').evaluate((el, line) => {
+    const ta = el as HTMLTextAreaElement;
+    const at = line === 0 ? 0 : ta.value.split('\n').slice(0, line).join('\n').length + 1;
+    ta.setSelectionRange(at, at);
+  }, line);
+/** The scrollTop at which the cue shows a track's block at the top of its view (below its padding). */
+const scrollTopShowing = (page: Page, track: number) =>
+  cueBox(page).evaluate(
+    (el, track) =>
+      el.querySelector<HTMLElement>(`[data-track="${track}"]`)!.offsetTop - parseFloat(getComputedStyle(el).paddingTop),
+    track
+  );
+/** The tracks whose blocks are wholly in the cue's view at its scrollTop, and the scrollTop at its bottom. */
+const inCueView = (page: Page) =>
+  cueBox(page).evaluate(el => {
+    const style = getComputedStyle(el);
+    const top = el.scrollTop + parseFloat(style.paddingTop);
+    const bottom = el.scrollTop + el.clientHeight - parseFloat(style.paddingBottom);
+    const tracks = [...el.querySelectorAll<HTMLElement>('.block[data-track]')]
+      .filter(b => b.offsetTop >= top && b.offsetTop + b.offsetHeight <= bottom)
+      .map(b => Number(b.dataset.track));
+    return { tracks, maxScrollTop: el.scrollHeight - el.clientHeight };
+  });
+
+/** Fills in sixty tracks, the cue at its top and still, nothing lit. */
+async function sixtyTracksAtTop(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  await settledScrollTop(page);
+  await cueBox(page).evaluate(el => (el.scrollTop = 0));
+  await expect(linkedBlocks(page)).toHaveCount(0);
+}
+
+test('a wheel over the cue ends its reveal scroll: a track then lit in view where the user left it scrolls nothing', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  // the pointer at the top of the cue, over its header (FILE, PERFORMER, TITLE), no track's block: it lights nothing
+  const cue = await box(page, '#cue');
+  await page.mouse.move(cue.x + cue.width / 2, cue.y + 10);
+  await expect(linkedBlocks(page)).toHaveCount(0);
+  // the caret, at the end, lights track 60: the cue sets off on its smooth scroll down to it, and on the way the user's
+  // wheel takes over
+  await page.getByLabel('Tracklist:').focus();
+  await page.mouse.wheel(0, -40);
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  const left = await settledScrollTop(page);
+  await page.mouse.move(5, 5);
+  const { tracks, maxScrollTop } = await inCueView(page);
+  // the scroll was cut short, so the block lit next is in view where the user left the cue, not at track 60
+  expect(left).toBeLessThan(maxScrollTop - cue.height);
+  const track = tracks[0];
+  expect(track).toBeLessThan(50);
+
+  await caretToLine(page, track);
+  await expect(block(page, track)).toHaveClass(/linked/);
+  expect(await settledScrollTop(page)).toBe(left);
+});
+
+test('a scroll the cue hears no input for, short of where a reveal was going, ends the reveal there', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  // the caret, at the end, lights track 60: the cue sets off on its smooth scroll down to it
+  await page.getByLabel('Tracklist:').focus();
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  // on the way, a script (or find in page) puts the cue further down, short of track 60
+  const from = await cueBox(page).evaluate(el => {
+    const from = el.scrollTop;
+    el.scrollTop = 2000;
+    return from;
+  });
+  expect(from).toBeLessThan(2000);
+  const left = await settledScrollTop(page);
+  const track = (await inCueView(page)).tracks[0];
+  expect(track).toBeLessThan(50);
+
+  // a track in view there, lit by the caret, scrolls nothing
+  await caretToLine(page, track);
+  await expect(block(page, track)).toHaveClass(/linked/);
+  expect(await settledScrollTop(page)).toBe(left);
+});
+
+test('reveals in quick succession end where the last one asks', async ({ page }) => {
+  await sixtyTracksAtTop(page);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await caretToLine(page, 0);
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await settledScrollTop(page);
+
+  // down to track 60, then back up to track 51 while the cue is still on its way: then track 2, in view where the cue
+  // is at that moment but not where it is going
+  await caretToLine(page, 59);
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  await caretToLine(page, 50);
+  await expect(block(page, 50)).toHaveClass(/linked/);
+  await caretToLine(page, 1);
+  await expect(block(page, 1)).toHaveClass(/linked/);
+  expect(Math.abs((await settledScrollTop(page)) - (await scrollTopShowing(page, 1)))).toBeLessThan(1);
+  expect((await inCueView(page)).tracks).toContain(1);
+});
+
+test('without scrollend, a reveal is measured from where the cue is', async ({ page }) => {
+  // a browser without the event (Safari before 26.2): no handler property, and no event reaches the cue
+  await page.addInitScript(() => {
+    for (const target of [window, Window.prototype, Document.prototype, HTMLElement.prototype, SVGElement.prototype])
+      Reflect.deleteProperty(target, 'onscrollend');
+    window.addEventListener('scrollend', event => event.stopImmediatePropagation(), true);
+  });
+  await sixtyTracksAtTop(page);
+  expect(await cueBox(page).evaluate(el => 'onscrollend' in el)).toBe(false);
+  // the caret, at the end, lights track 60: the cue scrolls down to it
+  await page.getByLabel('Tracklist:').focus();
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  await settledScrollTop(page);
+  expect((await inCueView(page)).tracks).toContain(59);
+
+  // the cue back at its top, by a scroll it hears no input for: track 2, in view there, scrolls nothing
+  await cueBox(page).evaluate(el => (el.scrollTop = 0));
+  await caretToLine(page, 1);
+  await expect(block(page, 1)).toHaveClass(/linked/);
+  expect(await settledScrollTop(page)).toBe(0);
+  // and track 41, out of view, comes into it
+  await caretToLine(page, 40);
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await settledScrollTop(page);
+  expect((await inCueView(page)).tracks).toContain(40);
 });
 
 test('a paste into the tracklist leaves the cue at its top; the caret moved by a key then scrolls it', async ({

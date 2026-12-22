@@ -341,6 +341,8 @@ const pageScrolls = (page: Page) =>
 test('at 1440x900 the page fills the viewport without scrolling, empty or with 50 tracks', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  // the site renders in the browser (ssr = false): an empty shell at `load` would not scroll either
+  await expect(page.locator('#cue')).toBeVisible();
   expect(await pageScrolls(page)).toBe(false);
   // the boxes reach down to the viewport's bottom margin: the layout fills it, not an approximate height
   const cue = await box(page, '#cue');
@@ -363,6 +365,8 @@ test('at 1440x900 the page fills the viewport without scrolling, empty or with 5
 test('the help page still grows past the viewport and scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell, its content mounts later
+  await expect(page.getByRole('heading', { name: 'Nero Burning ROM' })).toBeAttached();
   expect(await pageScrolls(page)).toBe(true);
 });
 
