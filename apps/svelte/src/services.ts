@@ -75,6 +75,7 @@ export class ApiService {
       const res = await this.authorizedFetch('/api/counter');
       return ((await res.json()) as ApiResponse['getCounter']['body']).counter;
     } catch (e) {
+      // eslint-disable-next-line no-console -- a failed counter call, the error only (no token, no request body); expires 2027-06-30; approved-by: DmitryVarennikov
       console.error(e);
       return 0;
     }
@@ -88,6 +89,7 @@ export class ApiService {
       });
       return ((await res.json()) as ApiResponse['postCounter']['body']).counter;
     } catch (e) {
+      // eslint-disable-next-line no-console -- a failed counter call, the error only (no token, no request body); expires 2027-06-30; approved-by: DmitryVarennikov
       console.error(e);
       return undefined;
     }

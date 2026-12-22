@@ -18,8 +18,8 @@ export const APP_CHECK_HEADER = 'X-Firebase-AppCheck';
  * The wait matters on a cold path only (the first token not yet exchanged, or after OS sleep or offline), and there
  * the POST of a save waits too: a tab closed in that window loses the save. So it is short, the same for every call.
  * On a cold page load the counter read gives up after 500 ms and goes without the header; the attempt keeps running in
- * the background, and later saves get its token at once. The server only monitors App Check: a request logged
- * `missing` loses nothing.
+ * the background, and later saves get its token at once. The client fails open: no call waits longer than this, and
+ * none fails for want of a token.
  */
 export const APP_CHECK_TOKEN_TIMEOUT_MS = 500;
 
@@ -39,6 +39,7 @@ export function createAppCheck(
       isTokenAutoRefreshEnabled: true
     });
   } catch (e) {
+    // eslint-disable-next-line no-console -- why App Check is off, the error's message only; expires 2027-06-30; approved-by: DmitryVarennikov
     console.warn('App Check is off:', e instanceof Error ? e.message : e);
     return undefined;
   }
@@ -49,7 +50,7 @@ export function createAppCheck(
  * the SDK's 60 s deadline for one exchange (`EXCHANGE_TOKEN_TIMEOUT` in `@firebase/app-check`). That deadline does not
  * cover the SDK's open of IndexedDB, which has no timeout: if the open hangs, the attempt never settles. After this
  * age the next call waits for a token again, with a fresh getToken, so a tab is not left without the header for the
- * rest of its life (under enforcement it would be locked out).
+ * rest of its life.
  */
 export const APP_CHECK_STALL_MAX_AGE_MS = 65_000;
 

@@ -1,0 +1,22 @@
+### bracketed h:mm:ss at the end starting at 0:00
+tracklist:
+  | A [0:00:00]
+  | B [0:45:10]
+  | C [1:30:00]
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "A"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "B"
+  |     INDEX 01 45:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "C"
+  |     INDEX 01 90:00:00

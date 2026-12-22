@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { initializeApp } from 'firebase/app';
 import { createFirebaseApp } from './firebase';
@@ -44,11 +45,17 @@ describe('createFirebaseApp', () => {
  * dynamic, after vi.resetModules(), and so are those of the mocked packages, whose mocks are then new too.
  */
 describe('the site with a Firebase config', () => {
-  let log: ReturnType<typeof vi.spyOn>;
+  // every console method: the config must not reach the browser console through any of them
+  let consoleSpies: Array<ReturnType<typeof vi.spyOn>>;
   beforeEach(async () => {
     vi.resetModules();
     vi.doMock('./config', () => ({ firebaseConfig: config }));
-    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    // every function-valued key, so a method nobody listed (`table`, `dir`, a new one) is watched too
+    const methods = Object.entries(console)
+      .filter(([key, value]) => typeof value === 'function' && key !== 'Console')
+      .map(([key]) => key);
+    expect(methods).toEqual(expect.arrayContaining(['log', 'warn', 'error', 'table', 'dir']));
+    consoleSpies = methods.map(method => vi.spyOn(console, method as 'log').mockImplementation(() => undefined));
     const { initializeApp } = await import('firebase/app');
     const { initializeAnalytics, logEvent } = await import('firebase/analytics');
     const { initializeAppCheck } = await import('firebase/app-check');
@@ -81,7 +88,12 @@ describe('the site with a Firebase config', () => {
     await import('./routes/+layout');
     await import('./services');
 
-    const logged = JSON.stringify(log.mock.calls);
+    // each argument as the console would show it: inspect() gives an Error's message and stack (JSON.stringify gives
+    // `{}`), reaches nested values at any depth and survives circular ones
+    const logged = consoleSpies
+      .flatMap(spy => spy.mock.calls.flat())
+      .map(arg => (typeof arg === 'string' ? arg : inspect(arg, { depth: Infinity, showHidden: true })))
+      .join('\n');
     for (const value of Object.values(config)) expect(logged).not.toContain(value);
   });
 

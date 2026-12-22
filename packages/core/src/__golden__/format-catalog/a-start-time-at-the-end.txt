@@ -1,0 +1,17 @@
+### a start time at the end
+tracklist:
+  | Wolfbrigade - Living In Vain 0:00
+  | Artist - Title 3:30
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Wolfbrigade"
+  |     TITLE "Living In Vain"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 03:30:00

@@ -1,0 +1,62 @@
+### an unpadded list into 10+
+tracklist:
+  | 1. Artist - Title 1
+  | 2. Artist - Title 2
+  | 3. Artist - Title 3
+  | 4. Artist - Title 4
+  | 5. Artist - Title 5
+  | 6. Artist - Title 6
+  | 7. Artist - Title 7
+  | 8. Artist - Title 8
+  | 9. Artist - Title 9
+  | 10. Artist - Title 10
+  | 11. Artist - Title 11
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 1"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 2"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 3"
+  |     INDEX 01 00:00:00
+  |   TRACK 04 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 4"
+  |     INDEX 01 00:00:00
+  |   TRACK 05 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 5"
+  |     INDEX 01 00:00:00
+  |   TRACK 06 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 6"
+  |     INDEX 01 00:00:00
+  |   TRACK 07 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 7"
+  |     INDEX 01 00:00:00
+  |   TRACK 08 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 8"
+  |     INDEX 01 00:00:00
+  |   TRACK 09 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 9"
+  |     INDEX 01 00:00:00
+  |   TRACK 10 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 10"
+  |     INDEX 01 00:00:00
+  |   TRACK 11 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 11"
+  |     INDEX 01 00:00:00

@@ -1,4 +1,6 @@
 import type { PlaywrightTestConfig } from '@playwright/test';
+// the e2e files, also read by eslint.config.mjs: its ban on importing @playwright/test covers this whole folder
+import e2eFiles from './e2e-files.json' with { type: 'json' };
 
 const config: PlaywrightTestConfig = {
   webServer: {
@@ -7,8 +9,8 @@ const config: PlaywrightTestConfig = {
     port: 4173,
     stdout: 'pipe'
   },
-  testDir: 'tests',
-  testMatch: /(.+\.)?(test|spec)\.[jt]s/
+  testDir: e2eFiles.testDir,
+  testMatch: e2eFiles.testMatch
 };
 
 export default config;

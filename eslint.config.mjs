@@ -9,11 +9,44 @@ import prettier from 'eslint-config-prettier';
 import { importX } from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import globals from 'globals';
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import local from './eslint-local-rules.mjs';
+import e2eFiles from './apps/svelte/e2e-files.json' with { type: 'json' };
 
 const app = 'apps/svelte';
 const core = 'packages/core';
 
+// legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all (callback props replace it)
+const noEventDispatcher = {
+  name: 'svelte',
+  importNames: ['createEventDispatcher'],
+  message: 'Deprecated in Svelte 5: take a callback prop instead.'
+};
+// one Firebase app: PR #14 removed a second initializeApp (in +layout.ts and AnalyticService). The SDK exports it from
+// firebase/app and its own package @firebase/app; the compat SDK's default export carries it too, so that one goes whole.
+const firebaseAppOwner = `${app}/src/firebase.ts`;
+const firebaseAppMessage = `Import firebaseApp from ${firebaseAppOwner}: it is the only place that calls initializeApp.`;
+const firebaseAppOnce = [
+  { name: 'firebase/app', importNames: ['initializeApp'], message: firebaseAppMessage },
+  { name: '@firebase/app', importNames: ['initializeApp'], message: firebaseAppMessage },
+  { name: 'firebase/compat/app', message: firebaseAppMessage }
+];
+// the app's import bans, defined once: a block that sets no-restricted-imports replaces the rule's options, so the
+// e2e block below spreads these into its own
+const appImportBans = [noEventDispatcher, ...firebaseAppOnce];
+
+// whatever reaches the browser console is public: PR #14 printed the Firebase config there. Through the global
+// objects too (`window.console.log`), which no-console does not see.
+const consoleMessage = 'Nothing in the app writes to the browser console (an exception goes on its line, see below).';
+const consoleThroughGlobals = ['window', 'globalThis', 'self'].map(object => ({
+  object,
+  property: 'console',
+  message: consoleMessage
+}));
+
 export default defineConfig([
+  // a disable directive that no longer silences anything fails lint, so a stale exception can't linger
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
     ignores: [
       // left over from the old build/turbo setup: an old checkout may still have them
@@ -41,6 +74,10 @@ export default defineConfig([
   {
     files: [`${app}/**/*.{js,mjs,cjs,ts,mts,cts,svelte}`],
     extends: [js.configs.recommended, tseslint.configs.recommended, svelte.configs.recommended],
+    plugins: {
+      local,
+      '@eslint-community/eslint-comments': eslintComments.recommended.plugins['@eslint-community/eslint-comments']
+    },
     languageOptions: {
       globals: { ...globals.browser, ...globals.node }
     },
@@ -48,34 +85,36 @@ export default defineConfig([
       // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
       // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
       'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
-      // legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all, so ban the import
-      // (callback props replace it)
-      'no-restricted-imports': [
+      // An exception goes on its line, and local/dated-exception checks it:
+      // `// eslint-disable-next-line no-console -- <reason>; expires YYYY-MM-DD; approved-by: <GitHub user>`
+      'no-console': 'error',
+      'no-restricted-properties': ['error', ...consoleThroughGlobals],
+      'local/dated-exception': ['error', { rules: ['no-console', 'no-restricted-properties'] }],
+      // no directive may switch off every rule at once (`/* eslint-disable */`), and each one says why
+      '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+      '@eslint-community/eslint-comments/require-description': 'error',
+      // only the disable/enable directives: an inline config comment (`/* eslint no-console: "off" -- why */`) would
+      // switch a guarded rule off for the whole file with no exception to check
+      '@eslint-community/eslint-comments/no-use': [
         'error',
-        {
-          paths: [
-            {
-              name: 'svelte',
-              importNames: ['createEventDispatcher'],
-              message: 'Deprecated in Svelte 5: take a callback prop instead.'
-            }
-          ]
-        }
-      ]
+        { allow: ['eslint-disable-next-line', 'eslint-disable-line', 'eslint-disable', 'eslint-enable'] }
+      ],
+      'no-restricted-imports': ['error', { paths: appImportBans }]
     }
   },
   {
     // e2e tests take `test` from tests/fixtures.ts, whose context blocks every third-party request (GA4, Firebase,
-    // reCAPTCHA): a test importing @playwright/test directly would send real hits to production. Playwright runs every
-    // file under tests/ with one of its extensions whose path matches `testMatch` (playwright.config.ts), an unanchored
-    // regex: `*.spec.*` and `.js` too, and even `latest.ts`. So the rule covers every such file but the fixture itself.
-    files: [`${app}/tests/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}`],
-    ignores: [`${app}/tests/fixtures.ts`],
+    // reCAPTCHA): a test importing @playwright/test directly would send real hits to production. The folder comes from
+    // apps/svelte/e2e-files.json, which playwright.config.ts reads too, and the rule covers every file in it but the
+    // fixture itself, whatever `testMatch` picks.
+    files: [`${app}/${e2eFiles.testDir}/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}`],
+    ignores: [`${app}/${e2eFiles.testDir}/fixtures.ts`],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [
+            ...appImportBans,
             {
               name: '@playwright/test',
               message: "Import from './fixtures': its test blocks third-party requests."
@@ -89,6 +128,11 @@ export default defineConfig([
         }
       ]
     }
+  },
+  {
+    // the owner of the Firebase app, and its test
+    files: [firebaseAppOwner, `${app}/src/firebase.test.ts`],
+    rules: { 'no-restricted-imports': ['error', { paths: [noEventDispatcher] }] }
   },
   {
     // components and rune modules (`*.svelte.ts`): svelte recommended sends both to svelte-eslint-parser, which needs

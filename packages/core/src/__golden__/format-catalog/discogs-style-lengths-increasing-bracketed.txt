@@ -1,0 +1,22 @@
+### Discogs-style lengths (increasing, bracketed)
+tracklist:
+  | 1. Artist - One (3:45)
+  | 2. Artist - Two (4:10)
+  | 3. Artist - Three (2:50)
+diagnostics: {"timingWarning":"none","durationsConverted":true,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Two"
+  |     INDEX 01 03:45:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Three"
+  |     INDEX 01 07:55:00

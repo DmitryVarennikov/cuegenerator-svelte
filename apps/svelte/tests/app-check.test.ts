@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from './fixtures';
 
 // The e2e build is a production build, with the reCAPTCHA site key (.env.production): App Check starts on page load.
-// The server only monitors App Check, so a request must go out whether or not a token came.
+// The client fails open: a request must go out whether or not a token came.
 
 const recaptchaScript = /^https:\/\/www\.google\.com\/recaptcha\/enterprise\.js/;
 const exchange =

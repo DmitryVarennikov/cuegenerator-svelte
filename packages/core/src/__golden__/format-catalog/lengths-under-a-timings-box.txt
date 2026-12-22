@@ -1,0 +1,26 @@
+### lengths under a Timings box
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+timings:
+  | 00:00:00
+  | 03:30:00
+  | 07:40:00
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:30:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 07:40:00

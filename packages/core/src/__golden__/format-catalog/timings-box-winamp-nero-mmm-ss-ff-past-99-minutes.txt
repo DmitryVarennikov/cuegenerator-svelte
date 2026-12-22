@@ -1,0 +1,26 @@
+### Timings box: Winamp/Nero mmm:ss:ff past 99 minutes
+tracklist:
+  | A - One
+  | B - Two
+  | C - Three
+timings:
+  | 000:00:00
+  | 003:09:46
+  | 120:10:01
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:09:46
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 120:10:01

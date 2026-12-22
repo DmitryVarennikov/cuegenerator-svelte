@@ -1,0 +1,22 @@
+### time ranges
+tracklist:
+  | Intro 0:00 - 4:38
+  | Song Two 4:38 - 9:10
+  | Song Three 9:10 - 13:02
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Intro"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song Two"
+  |     INDEX 01 04:38:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song Three"
+  |     INDEX 01 09:10:00

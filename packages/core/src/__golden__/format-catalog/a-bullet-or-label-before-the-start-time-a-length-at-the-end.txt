@@ -1,0 +1,22 @@
+### a bullet or label before the start time, a length at the end
+tracklist:
+  | - 00:00 Song (4:38)
+  | #1 00:00 Song 4:38
+  | Track 1 00:00 Song (4:38)
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "- Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "#1 Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Track 1 Song"
+  |     INDEX 01 00:00:00
