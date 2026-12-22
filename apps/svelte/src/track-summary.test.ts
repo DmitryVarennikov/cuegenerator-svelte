@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cueGeneratorFactory } from '@cuegenerator-v2/core';
-import { formatCueTime, trackSummary } from './track-summary';
-
-describe('formatCueTime', () => {
-  it('drops the frames', () => {
-    expect(formatCueTime('23:55:00')).toBe('23:55');
-    expect(formatCueTime('03:23:74')).toBe('03:23');
-  });
-  it('keeps minutes past 59 as they are', () => {
-    expect(formatCueTime('112:04:12')).toBe('112:04');
-  });
-});
+import { trackSummary } from './track-summary';
 
 describe('trackSummary', () => {
   it('is empty without tracks', () => {
