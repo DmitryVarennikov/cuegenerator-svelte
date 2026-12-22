@@ -178,7 +178,7 @@ async function expectNoHorizontalPageScroll(page: Page, width: number) {
 async function expectCueLinesUnwrapped(page: Page) {
   const cue = page.locator('#cue');
   await expect(cue).toHaveCSS('white-space', 'pre');
-  await expect(cue).toHaveValue(new RegExp(`TITLE "${longTitle.replace(/[()]/g, '\\$&')}"`));
+  await expect(cue).toHaveText(new RegExp(`TITLE "${longTitle.replace(/[()]/g, '\\$&')}"`));
   const [scrollWidth, clientWidth] = await cue.evaluate(el => [el.scrollWidth, el.clientWidth]);
   expect(scrollWidth).toBeGreaterThan(clientWidth);
 }
@@ -187,7 +187,7 @@ for (const width of [360, 390, 760]) {
   test(`at ${width}px the form and the cue stack in one column, with no horizontal page scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    await expect(page.getByTestId('cues-counter')).toHaveText('48,213 cues made');
+    await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 48,213 cues made');
     await fillForm(page, { title: longTitle });
 
     // form first, the cue after it, both full width

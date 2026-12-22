@@ -1,8 +1,8 @@
 <script module lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { apiCueCounterStore } from '../stores';
   import { apiService } from '../services';
-  import { formatCueCount } from '../counter';
+  import { counterChars, cueCountParts, formatCueCount, type CounterChar } from '../counter';
 
   // A Google Form: anyone can leave feedback in plain English, without a GitHub account,
   // and it adds nothing to the API or Firestore.
@@ -14,6 +14,18 @@
     // no count (the call failed) is ignored: the counter stays hidden, unless a save has brought one meanwhile
     apiCueCounterStore.set(await apiService.getCounter());
   });
+
+  // the count shown, each character of its number with the one it rolls from: a save that the server counted (a
+  // higher count) rolls the changed digits up; the first count, a lower one or the same one (the store skips it) do not
+  let shown: { count: number; chars: CounterChar[]; words: string } | undefined = $state();
+  onDestroy(
+    apiCueCounterStore.subscribe(count => {
+      if (count === undefined) return;
+      const { number, words } = cueCountParts(count);
+      const from = shown && count > shown.count ? cueCountParts(shown.count).number : undefined;
+      shown = { count, chars: counterChars(number, from), words };
+    })
+  );
 </script>
 
 <header class="grid">
@@ -31,8 +43,20 @@
       <text x="152" y="54" textLength="64" lengthAdjust="spacingAndGlyphs" fill="currentColor">GENERATOR.</text>
     </svg>
   </a>
-  {#if $apiCueCounterStore !== undefined}
-    <p class="counter" data-testid="cues-counter">{formatCueCount($apiCueCounterStore)}</p>
+  {#if shown}
+    <!-- a screen reader gets the sentence whole, as one run of text (not a live region); the rolling number, one box
+         per character, and the digit it rolls from (drawn by CSS) are hidden from it, so it never reads them apart -->
+    <p class="counter" data-testid="cues-counter">
+      <span class="visually-hidden">{formatCueCount(shown.count)}</span>
+      <span aria-hidden="true">
+        <span class="number">
+          {#key shown}{#each shown.chars as { char, from }, i (i)}<span class="digit">
+                <span class={['reel', { roll: from !== undefined }]} data-from={from}>{char}</span>
+              </span>{/each}{/key}
+        </span>
+        {shown.words}
+      </span>
+    </p>
   {/if}
   <a class="feedback" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">Feedback</a>
 </header>
@@ -68,6 +92,33 @@
     color: var(--color-text-secondary);
     font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;
+  }
+  /* each character in a window of its own height; a reel slides its old character up and out, the new one in */
+  .digit {
+    display: inline-block;
+    /* the window as tall as a digit (and a comma's tail), so mid-roll the two digits share it */
+    line-height: 1.1;
+    clip-path: inset(0);
+  }
+  .reel {
+    display: inline-block;
+    position: relative;
+  }
+  .reel.roll {
+    animation: roll var(--duration-roll) var(--ease-enter) backwards;
+  }
+  /* the old character, above the new one: decoration, with no text for assistive technology (the "/ ''") */
+  .reel.roll::before {
+    content: attr(data-from);
+    content: attr(data-from) / '';
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+  }
+  @keyframes roll {
+    from {
+      transform: translateY(100%);
+    }
   }
   .feedback {
     grid-area: feedback;

@@ -73,7 +73,8 @@
 </script>
 
 <div class="output-header">
-  <label class="output-label" for="cue">Cue</label>
+  <!-- names the cue box (its aria-labelledby): a region, not a form field, so not a <label> -->
+  <span class="output-label" id="cue-label">Cue</span>
   <div class="meta">
     <p class={['summary', { hidden: copyStatus !== undefined }]} data-testid="track-summary">{summary}</p>
     <p class="status" aria-live="polite" data-testid="copy-status">

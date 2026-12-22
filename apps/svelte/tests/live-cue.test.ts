@@ -1,0 +1,847 @@
+import { expect, test, type Page, type Request } from './fixtures';
+
+/**
+ * The signature moment (PR 4 of the redesign): the cue coloured by core's tokens, each tracklist line and its TRACK
+ * block lit together, and the counter rolling up when a save counts.
+ */
+
+let posts: Request[];
+
+/** Stubs the counter API (never bump the public counter from tests); each accepted POST counts one more. */
+async function stubNetwork(page: Page) {
+  posts = [];
+  await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
+  await page.route('**/api/counter', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: { counter: 42 } });
+    posts.push(route.request());
+    return route.fulfill({ json: { counter: 42 + posts.length } });
+  });
+}
+
+test.beforeEach(async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await stubNetwork(page);
+});
+
+const isCounterPost = (request: Request) => request.method() === 'POST' && request.url().endsWith('/api/counter');
+const cueBox = (page: Page) => page.locator('#cue');
+const cueText = (page: Page) => cueBox(page).evaluate(el => el.textContent ?? '');
+const block = (page: Page, track: number) => page.locator(`#cue [data-track="${track}"]`);
+const sourceLine = (page: Page, line: number) => page.locator('.backdrop .source-line').nth(line);
+const linkedBlocks = (page: Page) => page.locator('#cue .block.linked');
+const linkedLines = (page: Page) => page.locator('.backdrop .source-line.linked');
+
+const eightTracks = [
+  '01. Bonobo – Kerala 00:00',
+  '02. Four Tet – Baby 05:12',
+  '03. Floating Points – Ratio 09:47',
+  '04. Caribou – Never Come Back 15:30',
+  '05. Jon Hopkins – Emerald Rush 23:55',
+  '06. Bicep – Glue 29:10',
+  '07. Fred again.. – Delilah 34:02',
+  '08. Moderat – A New Error 40:45'
+].join('\n');
+
+async function fillForm(page: Page, trackList = eightTracks) {
+  await page.getByLabel('Performer:').fill('Various');
+  await page.getByLabel('Title:').fill('Live at Glastonbury');
+  await page.getByLabel('File name:').fill('mix.mp3');
+  await page.getByLabel('Tracklist:').fill(trackList);
+  // nothing has the caret: only the pointer lights a track
+  await page.getByLabel('Performer:').focus();
+}
+
+async function box(page: Page, selector: string) {
+  const b = await page.locator(selector).first().boundingBox();
+  if (!b) throw new Error(`${selector} has no box`);
+  return b;
+}
+
+/** Moves the pointer onto a tracklist line, by its backdrop box (the textarea is on top of it, and gets the pointer). */
+async function hoverSourceLine(page: Page, line: number, row = 0) {
+  const b = await sourceLine(page, line).boundingBox();
+  if (!b) throw new Error(`line ${line} has no box`);
+  const rowHeight = await sourceLine(page, line).evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  await page.mouse.move(b.x + 40, b.y + rowHeight * row + rowHeight / 2);
+}
+
+// --- colour helpers: computed rgb()/rgba() strings, WCAG 2.x contrast ------------------------------------------------
+
+type Rgba = [number, number, number, number];
+const parse = (color: string): Rgba => {
+  const [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  return [r, g, b, a];
+};
+const over = (color: string, backdrop: string): string => {
+  const [r, g, b, a] = parse(color);
+  const [br, bg, bb] = parse(backdrop);
+  return `rgb(${r * a + br * (1 - a)}, ${g * a + bg * (1 - a)}, ${b * a + bb * (1 - a)})`;
+};
+const luminance = (color: string) => {
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = parse(color);
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+};
+const contrast = (fg: string, bg: string) => {
+  const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const colorOf = (page: Page, selector: string, property = 'color') =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
+
+// --- A4.1 the cue, coloured -------------------------------------------------------------------------------------------
+
+test('the cue is coloured by its tokens: keywords dimmed, values in ink, times in amber, all 4.5:1 or more', async ({
+  page
+}) => {
+  await page.goto('/');
+  await fillForm(page);
+  const surface = await colorOf(page, '#cue', 'background-color');
+  expect(surface).toBe('rgb(239, 229, 202)');
+  const keyword = await colorOf(page, '#cue .tok-keyword');
+  const value = await colorOf(page, '#cue .tok-string');
+  const time = await colorOf(page, '#cue .tok-time');
+  expect(await page.locator('#cue .tok-keyword').first().textContent()).toBe('PERFORMER');
+  expect(await page.locator('#cue .tok-string').first().textContent()).toBe('"Various"');
+  expect(await page.locator('#cue .tok-time').first().textContent()).toBe('00:00:00');
+  expect({ keyword, value, time }).toEqual({
+    keyword: 'rgb(101, 92, 77)',
+    value: 'rgb(42, 38, 32)',
+    time: 'rgb(125, 82, 0)'
+  });
+  // keywords step back from the values they introduce
+  expect(contrast(keyword, surface)).toBeLessThan(contrast(value, surface));
+
+  // and every one of them reads on the surface, and on the tint of a lit block
+  await block(page, 0).hover();
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(block(page, 0)).toHaveCSS('background-color', 'rgba(244, 207, 93, 0.35)');
+  const lit = over(await colorOf(page, '#cue .block.linked', 'background-color'), surface);
+  for (const [name, color] of Object.entries({ keyword, value, time })) {
+    expect(contrast(color, surface), `${name} on the cue`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color, lit), `${name} on a lit block`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('Ctrl/Cmd+A in the cue selects the cue only, and copying it gives exactly the cue, as Copy does', async ({
+  page
+}) => {
+  await page.goto('/');
+  await fillForm(page);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByTestId('copy-status')).toHaveText('Copied');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(await cueText(page));
+  expect(copied).toMatch(/^PERFORMER "Various"\nTITLE "Live at Glastonbury"\n[\s\S]*INDEX 01 40:45:00\n$/);
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+
+  await cueBox(page).focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  // the selection is the cue's text, nothing of the page around it
+  const selected = await page.evaluate(() => {
+    const selection = window.getSelection()!;
+    const cue = document.getElementById('cue')!;
+    return {
+      inside: cue.contains(selection.anchorNode) && cue.contains(selection.focusNode),
+      text: selection.getRangeAt(0).toString()
+    };
+  });
+  expect(selected).toEqual({ inside: true, text: copied });
+  await page.keyboard.press('ControlOrMeta+C');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(copied);
+});
+
+test('Ctrl/Cmd+A selects the cue on a layout whose A key types another letter (Cyrillic, Greek)', async ({ page }) => {
+  await page.goto('/');
+  await fillForm(page);
+  const cue = await cueText(page);
+  await cueBox(page).focus();
+  // the A key of a Russian layout: `key` is the letter it types, `code` the key's place
+  const press = (key: string) =>
+    cueBox(page).evaluate((el, key) => {
+      window.getSelection()!.removeAllRanges();
+      const event = new KeyboardEvent('keydown', { key, code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      const selection = window.getSelection()!;
+      return {
+        prevented: event.defaultPrevented,
+        text: selection.rangeCount ? selection.getRangeAt(0).toString() : ''
+      };
+    }, key);
+  expect(await press('ф')).toEqual({ prevented: true, text: cue });
+  expect(await press('α')).toEqual({ prevented: true, text: cue });
+  // a Latin letter on that key (AZERTY's A key types q) is that letter's shortcut, left to the browser
+  expect(await press('q')).toEqual({ prevented: false, text: '' });
+});
+
+test('copying part of the cue, across lines and blocks, gives exactly that part of the cue', async ({ page }) => {
+  await page.goto('/');
+  await fillForm(page);
+  const cue = await cueText(page);
+  await cueBox(page).focus();
+  // from the start of the FILE line to the middle of track 2's TITLE line, as a drag would select it
+  await page.evaluate(() => {
+    const lines = [...document.querySelectorAll('#cue .line')];
+    const start = lines[2].querySelector('.tok-keyword')!.firstChild!;
+    const end = lines[9].querySelector('.tok-string')!.firstChild!;
+    window.getSelection()!.setBaseAndExtent(start, 0, end, 3);
+  });
+  await page.keyboard.press('ControlOrMeta+C');
+  const from = cue.indexOf('FILE "mix.mp3"');
+  const expected = cue.slice(from, cue.indexOf('TITLE "Baby"') + 'TITLE "Ba'.length);
+  expect(expected).toMatch(
+    /^FILE "mix.mp3" MP3\n {2}TRACK 01 AUDIO\n[\s\S]*\n {2}TRACK 02 AUDIO\n[\s\S]*\n {4}TITLE "Ba$/
+  );
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+});
+
+test('the browser’s own text of a selection in the cue is the cue’s, with no line added for the elements', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page);
+  const cue = await cueText(page);
+  // what a selection drag, the primary selection (middle-click paste) and a selection past the cue's edge take: the
+  // browser's text of the layout, not the nodes' (Playwright can't start a selection drag in Chromium, so this is the
+  // Selection.toString() the drag would carry)
+  const selectionText = () => page.evaluate(() => window.getSelection()!.toString());
+  expect(await cueBox(page).evaluate(el => (el as HTMLElement).innerText)).toBe(cue);
+
+  // the whole cue (Ctrl/Cmd+A), its final newline included
+  await cueBox(page).focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  expect(await selectionText()).toBe(cue);
+
+  // a range across two blocks, by the mouse: from the start of track 1's TITLE line into track 2's TITLE
+  await page.mouse.click(5, 5);
+  const from = await block(page, 0).locator('.line').nth(2).boundingBox();
+  const to = await block(page, 1).locator('.line').nth(2).locator('.tok-string').boundingBox();
+  await page.mouse.move(from!.x + 1, from!.y + from!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const selected = await selectionText();
+  const start = cue.indexOf('    TITLE "Kerala"');
+  expect(selected).toMatch(/^ {4}TITLE "Kerala"\n {4}INDEX 01 00:00:00\n {2}TRACK 02 AUDIO\n[\s\S]* {4}TITLE "Ba/);
+  expect(selected).toBe(cue.slice(start, start + selected.length));
+});
+
+test('the cue is a focusable region named "Cue", read as plain text', async ({ page }) => {
+  await page.goto('/');
+  await fillForm(page);
+  const region = page.getByRole('region', { name: 'Cue' });
+  await expect(region).toHaveAttribute('id', 'cue');
+  await expect(region).toHaveAttribute('tabindex', '0');
+  // nothing inside has a role or a name of its own: only text
+  await expect(page.locator('#cue [role], #cue [aria-label], #cue [aria-hidden], #cue [tabindex]')).toHaveCount(0);
+  const snapshot = await region.ariaSnapshot();
+  expect(snapshot).toContain('region "Cue"');
+  expect(snapshot).toContain('TRACK 03 AUDIO');
+  // it is output: not editable
+  expect(await region.evaluate(el => (el as HTMLElement).isContentEditable)).toBe(false);
+});
+
+test('a tracklist line with markup in it shows as text, and adds no element', async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.goto('/');
+  const evil = '<img src=x onerror=alert(1)>';
+  await fillForm(page, `01. ${evil} 00:00\n02. <b>Bold</b> &amp; "quotes" 03:00`);
+  const cue = await cueText(page);
+  expect(cue).toContain(`TITLE "${evil}"`);
+  expect(cue).toContain('<b>Bold</b> &amp;');
+  // literally, as the user typed it: no element, in the cue or in the tracklist's backdrop
+  await expect(page.locator('#cue img, #cue b, .backdrop img, .backdrop b')).toHaveCount(0);
+  await expect(page.locator('img')).toHaveCount(0);
+  expect(await sourceLine(page, 0).textContent()).toBe(`01. ${evil} 00:00`);
+  await block(page, 0).hover();
+  await page.waitForTimeout(300);
+  expect(dialogs).toEqual([]);
+});
+
+// --- A4.2 a tracklist line and its TRACK block, lit together ---------------------------------------------------------
+
+const sixtyTracks = Array.from(
+  { length: 60 },
+  (_, i) => `${String(i + 1).padStart(2, '0')}. Artist ${i + 1} – Track ${i + 1} ${String(i * 3).padStart(2, '0')}:00`
+).join('\n');
+
+test('hovering a tracklist line lights its line and its TRACK block, scrolled into view; leaving clears both', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page);
+  await hoverSourceLine(page, 2);
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 2)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  // the block is track 3's
+  expect(await block(page, 2).textContent()).toMatch(/^ {2}TRACK 03 AUDIO\n[\s\S]*TITLE "Ratio"/);
+
+  await page.mouse.move(5, 5);
+  await expect(linkedBlocks(page)).toHaveCount(0);
+  await expect(linkedLines(page)).toHaveCount(0);
+
+  // a long list: the block of a line near its end is out of the cue's view until that line is hovered
+  await fillForm(page, sixtyTracks);
+  await expect(block(page, 49)).not.toBeInViewport();
+  await page.getByLabel('Tracklist:').evaluate(el => (el.scrollTop = el.scrollHeight));
+  await hoverSourceLine(page, 49);
+  await expect(block(page, 49)).toHaveClass(/linked/);
+  await expect(block(page, 49)).toBeInViewport({ ratio: 1 });
+  // the cue box scrolled, not the page
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('hovering a TRACK block lights its tracklist line, behind the text of that line, a wrapped one too', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const long = `03. Floating Points – ${'A very long title that wraps in the box '.repeat(3)}09:47`;
+  // a blank line, then a line that wraps over several rows
+  await fillForm(
+    page,
+    ['01. Bonobo – Kerala 00:00', '', '02. Four Tet – Baby 05:12', long, '04. Caribou 15:30'].join('\n')
+  );
+
+  const rowHeight = await sourceLine(page, 0).evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  const rows = async (line: number) =>
+    Math.round(((await sourceLine(page, line).boundingBox())!.height / rowHeight) * 100) / 100;
+  expect(await rows(3)).toBeGreaterThanOrEqual(2);
+  expect(await rows(1)).toBe(1);
+
+  for (const [track, line] of [
+    [0, 0],
+    [1, 2],
+    [2, 3],
+    [3, 4]
+  ]) {
+    await block(page, track).hover();
+    await expect(sourceLine(page, line)).toHaveClass(/linked/);
+    await expect(linkedLines(page)).toHaveCount(1);
+    await expect(block(page, track)).toHaveClass(/linked/);
+  }
+
+  // each backdrop line sits behind its text: a click in the middle of any of its rows puts the caret on that line
+  const textarea = page.getByLabel('Tracklist:');
+  for (const [line, row] of [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [3, 1],
+    [3, (await rows(3)) - 1],
+    [4, 0]
+  ]) {
+    await hoverSourceLine(page, line, row);
+    await page.mouse.down();
+    await page.mouse.up();
+    const caretLine = await textarea.evaluate(
+      el =>
+        (el as HTMLTextAreaElement).value.slice(0, (el as HTMLTextAreaElement).selectionStart).split('\n').length - 1
+    );
+    expect(caretLine, `line ${line}, row ${row}`).toBe(line);
+  }
+  // and the backdrop spans the textarea's box: same left edge, same top
+  const ta = await textarea.boundingBox();
+  const backdrop = await box(page, '.backdrop');
+  expect(backdrop.x).toBe(ta!.x);
+  expect(backdrop.y).toBe(ta!.y);
+});
+
+test('a blank tracklist line lights nothing', async ({ page }) => {
+  await page.goto('/');
+  await fillForm(page, '01. Bonobo – Kerala 00:00\n\n02. Four Tet – Baby 05:12');
+  await hoverSourceLine(page, 0);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await hoverSourceLine(page, 1);
+  await expect(linkedBlocks(page)).toHaveCount(0);
+  await expect(linkedLines(page)).toHaveCount(0);
+});
+
+test('hovering a TRACK block scrolls the tracklist to its line when that line is out of view', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  // the tracklist at its top, the cue at its bottom: track 59's line is out of the tracklist's view
+  await textarea.evaluate(el => (el.scrollTop = 0));
+  await cueBox(page).evaluate(el => (el.scrollTop = el.scrollHeight));
+  await block(page, 58).hover();
+  await expect(sourceLine(page, 58)).toHaveClass(/linked/);
+  // the line is inside the textarea's box, and the backdrop scrolled with the text
+  await expect(async () => {
+    const t = (await textarea.boundingBox())!;
+    const l = (await sourceLine(page, 58).boundingBox())!;
+    expect(l.y).toBeGreaterThanOrEqual(t.y);
+    expect(l.y + l.height).toBeLessThanOrEqual(t.y + t.height);
+    const [scrollTop, backdropTop] = await page.evaluate(() => [
+      document.getElementById('trackList')!.scrollTop,
+      document.querySelector('.backdrop')!.scrollTop
+    ]);
+    expect(scrollTop).toBeGreaterThan(0);
+    expect(backdropTop).toBe(scrollTop);
+  }).toPass();
+});
+
+test('the caret in the tracklist lights its track, for keyboard users; a blank line or leaving the field clears it', async ({
+  page
+}) => {
+  await page.goto('/');
+  await fillForm(page, '01. Bonobo – Kerala 00:00\n\n02. Four Tet – Baby 05:12\n03. Floating Points – Ratio 09:47');
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await page.keyboard.press('ArrowRight');
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 0)).toHaveClass(/linked/);
+  await page.keyboard.press('ArrowDown');
+  await expect(linkedBlocks(page)).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(block(page, 1)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 2)).toHaveClass(/linked/);
+  // typing a new line moves it too
+  await page.keyboard.press('End');
+  await page.keyboard.type('\n04. New track 12:00');
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await expect(block(page, 2)).toContainText('TITLE "New track"');
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  // the focus ring is still drawn around the field
+  await expect(textarea).toHaveCSS('outline-style', 'solid');
+
+  await page.keyboard.press('Tab');
+  await expect(linkedBlocks(page)).toHaveCount(0);
+  await expect(linkedLines(page)).toHaveCount(0);
+});
+
+test('a held arrow key moves the lit track with the caret, and scrolls the cue, before the key is released', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(block(page, 0)).toBeInViewport({ ratio: 1 });
+  await expect(block(page, 40)).not.toBeInViewport();
+
+  // the key held down: keydown repeats, no keyup
+  for (let line = 1; line <= 3; line++) {
+    await page.keyboard.down('ArrowDown');
+    await expect(block(page, line)).toHaveClass(/linked/);
+    await expect(sourceLine(page, line)).toHaveClass(/linked/);
+  }
+  for (let i = 0; i < 37; i++) await page.keyboard.down('ArrowDown');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.keyboard.up('ArrowDown');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+});
+
+test('a selection made with Shift+arrows lights the track of the caret’s line, not of where it started', async ({
+  page
+}) => {
+  await page.goto('/');
+  await fillForm(page);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown');
+  // a forward selection from line 1 to line 4: the caret is on line 4
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBe(0);
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  // a backward selection, from line 6 up to line 4: the caret is on line 4, where it started is line 6
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf('06.');
+    ta.setSelectionRange(at, at);
+  });
+  await expect(block(page, 5)).toHaveClass(/linked/);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+ArrowUp');
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionDirection)).toBe('backward');
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('a click or a drag moves the lit track with the caret in a browser that sends no selectionchange', async ({
+  page
+}) => {
+  // such a browser: no listener ever gets selectionchange (stopped before the document, at the window)
+  await page.addInitScript(() =>
+    window.addEventListener('selectionchange', event => event.stopImmediatePropagation(), true)
+  );
+  await page.goto('/');
+  await fillForm(page);
+  const textarea = page.getByLabel('Tracklist:');
+  // the caret on line 1 as the field takes focus (a later move of it sends nothing)
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await textarea.focus();
+  await expect(block(page, 0)).toHaveClass(/linked/);
+
+  // a click on line 6, then the pointer leaves the field: the caret's track is lit, not the one lit before
+  await hoverSourceLine(page, 5);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  await expect(block(page, 5)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 5)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+
+  // a drag from line 2 down to line 4: the caret, at the drag's end, is on line 4
+  await hoverSourceLine(page, 1);
+  await page.mouse.down();
+  await hoverSourceLine(page, 3);
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBeGreaterThan(0);
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('an edit that puts another track at the lit track’s index scrolls the cue to that track’s block', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  // the caret on track 41: its block is lit and scrolled into view
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf('41. ');
+    ta.setSelectionRange(at, at);
+  });
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  // the user scrolls the cue back to its top: the block is out of view
+  await expect.poll(() => cueBox(page).evaluate(el => ((el.scrollTop = 0), el.scrollTop))).toBe(0);
+  await expect(block(page, 40)).not.toBeInViewport();
+
+  // one edit cuts the first track's line and leaves the caret on track 42's line, now the 41st track: the same index
+  // as before, another track
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    ta.value = ta.value.slice(ta.value.indexOf('\n') + 1);
+    const at = ta.value.indexOf('42. ');
+    ta.setSelectionRange(at, at);
+    ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteByCut' }));
+  });
+  await expect(block(page, 40)).toContainText('TITLE "Track 42"');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('typing hands the light to the caret, from a line or a block the pointer was left on', async ({ page }) => {
+  await page.goto('/');
+  await fillForm(page);
+  // a click on line 3, the pointer left there: then Enter and a new track
+  await hoverSourceLine(page, 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await page.keyboard.press('End');
+  await page.keyboard.type('\nNewcomer – Fresh 12:00');
+  // the new line, under the caret, is lit: not the line under the still pointer
+  await expect(block(page, 3)).toContainText('TITLE "Fresh"');
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  // until the pointer moves again
+  await hoverSourceLine(page, 0);
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+
+  // the pointer left on a TRACK block, typing in the tracklist: the caret's track is lit, not the block's
+  await page.getByLabel('Tracklist:').evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf('Ratio') + 'Ratio'.length;
+    ta.setSelectionRange(at, at);
+  });
+  await block(page, 6).hover();
+  await expect(block(page, 6)).toHaveClass(/linked/);
+  await page.keyboard.type('!');
+  await expect(block(page, 2)).toContainText('TITLE "Ratio!"');
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 2)).toHaveClass(/linked/);
+});
+
+/** The index of the element among `selector`'s whose box spans the height `y`, or -1. */
+const indexAtY = (page: Page, selector: string, y: number) =>
+  page.evaluate(
+    ([selector, y]) =>
+      [...document.querySelectorAll(selector)].findIndex(el => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return y >= top && y < bottom;
+      }),
+    [selector, y] as const
+  );
+/** What is lit: the index of the linked tracklist line and the track of the linked block (-1 for none). */
+const lit = (page: Page) =>
+  page.evaluate(() => ({
+    line: [...document.querySelectorAll('.backdrop .source-line')].findIndex(el => el.classList.contains('linked')),
+    track: Number(document.querySelector<HTMLElement>('#cue .block.linked')?.dataset.track ?? -1)
+  }));
+
+test('a scroll under a still pointer lights the line, or the block, that comes under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.evaluate(el => (el.scrollTop = 0));
+  await expect.poll(() => page.locator('.backdrop').evaluate(el => el.scrollTop)).toBe(0);
+
+  // the wheel over the tracklist: the pointer stays, the lines move under it
+  await hoverSourceLine(page, 1);
+  await expect(sourceLine(page, 1)).toHaveClass(/linked/);
+  const listY = (await sourceLine(page, 1).boundingBox())!.y + 5;
+  await page.mouse.wheel(0, 240);
+  await expect
+    .poll(async () => {
+      const under = await indexAtY(page, '.backdrop .source-line', listY);
+      const now = await lit(page);
+      return under > 1 && now.line === under && now.track === under;
+    })
+    .toBe(true);
+
+  // and over the cue
+  await cueBox(page).evaluate(el => (el.scrollTop = 0));
+  await expect.poll(() => cueBox(page).evaluate(el => el.scrollTop)).toBe(0);
+  await block(page, 1).hover();
+  await expect(block(page, 1)).toHaveClass(/linked/);
+  const cueY = (await block(page, 1).boundingBox())!.y + 5;
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(async () => {
+      const under = await indexAtY(page, '#cue .block', cueY);
+      const track = await page
+        .locator('#cue .block')
+        .nth(Math.max(under, 0))
+        .evaluate(el => Number((el as HTMLElement).dataset.track ?? -1));
+      const now = await lit(page);
+      return under >= 0 && track > 1 && now.track === track && now.line === track;
+    })
+    .toBe(true);
+});
+
+test('the cue stays where the user scrolled it when a hover over it ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  // the caret on the first line lights track 1, and scrolls the cue to it
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await page.keyboard.press('ArrowRight');
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(block(page, 0)).toBeInViewport({ ratio: 1 });
+  await expect(block(page, 59)).not.toBeInViewport();
+
+  // hovering the cue, the user scrolls it down to read on, track 60's block in view
+  await block(page, 1).hover();
+  const scrolled = await cueBox(page).evaluate(el => (el.scrollTop = el.scrollHeight - el.clientHeight));
+  await expect.poll(() => cueBox(page).evaluate(el => el.scrollTop)).toBe(scrolled);
+  // the pointer leaves: the caret's track is lit again, and the cue stays put
+  await page.mouse.move(5, 5);
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await page.waitForTimeout(600);
+  expect(await cueBox(page).evaluate(el => el.scrollTop)).toBe(scrolled);
+  await expect(block(page, 59)).toBeInViewport();
+});
+
+test('a paste into the tracklist leaves the cue at its top; the caret moved by a key then scrolls it', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await page.evaluate(text => navigator.clipboard.writeText(text), sixtyTracks);
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(textarea).toHaveValue(sixtyTracks);
+  // the caret, at the end of the paste, lights the last track; the cue is not scrolled to it
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  await expect(block(page, 59)).not.toBeInViewport();
+  await page.waitForTimeout(600);
+  expect(await cueBox(page).evaluate(el => el.scrollTop)).toBe(0);
+
+  // a key moves the caret to another track: the cue scrolls to its block
+  await page.keyboard.press('ArrowUp');
+  await expect(block(page, 58)).toHaveClass(/linked/);
+  await expect(block(page, 58)).toBeInViewport({ ratio: 1 });
+  expect(await cueBox(page).evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+// --- A4.3 the counter rolls up ------------------------------------------------------------------------------------------
+
+const save = (page: Page) =>
+  Promise.all([
+    page.waitForResponse(res => isCounterPost(res.request())),
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download .cue' }).click()
+  ]);
+
+test('a counted save rolls the changed digits up to the new count, a duplicate rolls nothing', async ({ page }) => {
+  await page.goto('/');
+  const counter = page.getByTestId('cues-counter');
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 42 cues made');
+  // the first count does not roll
+  await expect(counter.locator('.reel.roll')).toHaveCount(0);
+  await fillForm(page);
+  await save(page);
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 43 cues made');
+
+  // only the units roll, from 2 to 3: 400 ms on the custom curve, by transform
+  const reel = counter.locator('.reel.roll');
+  await expect(reel).toHaveCount(1);
+  await expect(reel).toHaveText('3');
+  await expect(reel).toHaveAttribute('data-from', '2');
+  // (Svelte scopes the keyframes' name to the component)
+  await expect(reel).toHaveCSS('animation-name', /-roll$/);
+  await expect(reel).toHaveCSS('animation-duration', '0.4s');
+  await expect(reel).toHaveCSS('animation-timing-function', 'cubic-bezier(0.16, 1, 0.3, 1)');
+  // the old digit is drawn, not text, and the rolling number is hidden from assistive technology: a screen reader
+  // gets the new count's sentence only, whole
+  expect(await reel.evaluate(el => getComputedStyle(el, '::before').content)).toMatch(/^attr\(data-from\)|^"2"/);
+  await expect(reel.locator('xpath=ancestor::*[@aria-hidden="true"]')).toHaveCount(1);
+  expect(await counter.ariaSnapshot()).toBe('- paragraph: 43 cues made');
+  await expect(counter.locator('[aria-hidden="true"]')).toHaveText('43 cues made');
+  // the roll ends: nothing keeps animating
+  await expect.poll(() => counter.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+
+  // the same cue again: skipped as a duplicate, not posted, nothing rolls
+  await reel.evaluate(el => el.setAttribute('data-test-mark', ''));
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByTestId('copy-status')).toHaveText('Copied');
+  await page.waitForTimeout(500);
+  expect(posts).toHaveLength(1);
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 43 cues made');
+  await expect(counter.locator('.reel[data-test-mark]')).toHaveCount(1);
+  expect(await counter.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test('a carry rolls every digit it changes', async ({ page }) => {
+  await page.route('**/api/counter', route =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ json: { counter: 1000 } })
+      : route.fulfill({ json: { counter: 999 } })
+  );
+  await page.goto('/');
+  const counter = page.getByTestId('cues-counter');
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 999 cues made');
+  await fillForm(page);
+  await save(page);
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 1,000 cues made');
+  expect(
+    await counter
+      .locator('.reel.roll')
+      .evaluateAll(els => els.map(el => `${el.getAttribute('data-from')}>${el.textContent}`))
+  ).toEqual(['>1', '>,', '9>0', '9>0', '9>0']);
+});
+
+test('no roll under prefers-reduced-motion: the new count shows at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const counter = page.getByTestId('cues-counter');
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 42 cues made');
+  await fillForm(page);
+  await save(page);
+  await expect(counter).toMatchAriaSnapshot('- paragraph: 43 cues made');
+  await expect(counter.locator('.reel.roll')).toHaveCSS('animation-name', 'none');
+  expect(await counter.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  // nor any eased tint or scroll on the cue
+  await hoverSourceLine(page, 2);
+  await expect(block(page, 2)).toHaveCSS('transition-duration', '0s');
+});
+
+// --- A4.4 typing in a long list stays responsive ---------------------------------------------------------------------
+
+const threeHundredTracks = Array.from(
+  { length: 300 },
+  (_, i) =>
+    `${String(i + 1).padStart(3, '0')}. Artist ${i + 1} – Track ${i + 1} ${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`
+).join('\n');
+
+test('typing in a 300-track list updates the cue within a frame budget', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, threeHundredTracks);
+  await expect(block(page, 299)).toContainText('TRACK 300 AUDIO');
+  const textarea = page.getByLabel('Tracklist:');
+  // the caret at the end of track 150's title, in the middle of the list
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf(' 74:30', ta.value.indexOf('150. Artist'));
+    ta.focus();
+    ta.setSelectionRange(at, at);
+  });
+  await expect(block(page, 149)).toHaveClass(/linked/);
+  // marks the line elements now on the page, to see which ones typing replaces
+  await page.evaluate(() =>
+    document.querySelectorAll('#cue .line').forEach(el => el.setAttribute('data-test-mark', ''))
+  );
+
+  // from each key press to the cue's DOM updated and laid out (what blocks the next frame)
+  await page.evaluate(() => {
+    const w = window as unknown as { keyTimes: number[] };
+    w.keyTimes = [];
+    const cue = document.getElementById('cue')!;
+    let start = 0;
+    document.addEventListener('keydown', () => (start = performance.now()), { capture: true });
+    new MutationObserver(() => {
+      if (!start) return;
+      void cue.offsetHeight;
+      w.keyTimes.push(performance.now() - start);
+      start = 0;
+    }).observe(cue, { subtree: true, childList: true, characterData: true });
+  });
+  const typed = ' (Extended Mix)';
+  await page.keyboard.type(typed);
+  await expect(block(page, 149)).toContainText('TITLE "Track 150 (Extended Mix)"');
+  const times = await page.evaluate(() => (window as unknown as { keyTimes: number[] }).keyTimes);
+  // a space at the end of the title changes nothing in the cue (core trims it): every other key changed it
+  expect(times).toHaveLength(typed.replace(/ /g, '').length);
+  const sorted = [...times].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const max = sorted.at(-1)!;
+  test.info().annotations.push({
+    type: 'A4.4',
+    description: `300 tracks, ${times.length} keys: median ${median.toFixed(1)} ms, max ${max.toFixed(1)} ms`
+  });
+  // a frame is 16.7 ms: the work of a key press fits well inside a few frames, so typing never lags visibly
+  expect(median).toBeLessThan(16);
+  expect(max).toBeLessThan(50);
+  // only the changed line was replaced: every other line of the cue is the element it was
+  const lines = await page.locator('#cue .line').count();
+  await expect(page.locator('#cue .line[data-test-mark]')).toHaveCount(lines - 1);
+  await expect(block(page, 149).locator('.line:not([data-test-mark])')).toHaveText(
+    '    TITLE "Track 150 (Extended Mix)"\n'
+  );
+});

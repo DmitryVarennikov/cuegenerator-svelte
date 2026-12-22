@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCueCount, toCueCount } from './counter';
+import { counterChars, cueCountParts, formatCueCount, toCueCount } from './counter';
 
 describe('toCueCount', () => {
   it('keeps a whole number above zero', () => {
@@ -25,5 +25,41 @@ describe('formatCueCount', () => {
   });
   it("takes the runtime's locale by default", () => {
     expect(formatCueCount(48213)).toBe(`${(48213).toLocaleString()} cues made`);
+  });
+});
+
+describe('cueCountParts', () => {
+  it('splits the sentence into the number and the words', () => {
+    expect(cueCountParts(48213, 'en-US')).toEqual({ number: '48,213', words: 'cues made' });
+    expect(cueCountParts(1, 'de-DE')).toEqual({ number: '1', words: 'cue made' });
+  });
+});
+
+describe('counterChars', () => {
+  it('marks nothing to roll without a previous number', () => {
+    expect(counterChars('42')).toEqual([{ char: '4' }, { char: '2' }]);
+  });
+  it('rolls only the characters that changed', () => {
+    expect(counterChars('43', '42')).toEqual([{ char: '4' }, { char: '3', from: '2' }]);
+    expect(counterChars('48,220', '48,219')).toEqual([
+      { char: '4' },
+      { char: '8' },
+      { char: ',' },
+      { char: '2' },
+      { char: '2', from: '1' },
+      { char: '0', from: '9' }
+    ]);
+  });
+  it('aligns the numbers on the right: a new leading digit rolls in from nothing', () => {
+    expect(counterChars('1,000', '999')).toEqual([
+      { char: '1', from: '' },
+      { char: ',', from: '' },
+      { char: '0', from: '9' },
+      { char: '0', from: '9' },
+      { char: '0', from: '9' }
+    ]);
+  });
+  it('rolls nothing when the number is the same', () => {
+    expect(counterChars('42', '42').some(c => c.from !== undefined)).toBe(false);
   });
 });

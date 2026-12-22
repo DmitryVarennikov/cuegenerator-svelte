@@ -95,7 +95,7 @@ test('a tracklist of track lengths shows the converted notice', async ({ page })
   await expect(durationsNotice(page)).toHaveText(
     'These looked like track lengths, so they were converted to start times.'
   );
-  await expect(page.locator('#cue')).toHaveValue(/INDEX 01 04:11:00/);
+  await expect(page.locator('#cue')).toHaveText(/INDEX 01 04:11:00/);
   await page.waitForTimeout(pastWarningDelayMs);
   await expect(warning(page)).toHaveCount(0);
 });
@@ -104,7 +104,7 @@ test('good input shows no warning or notice', async ({ page }) => {
   await page.goto('/');
   await fillForm(page, 'Forever\nPhobia\nWhatever It May Take', '00:00:00\n03:23:00\n05:47:00');
 
-  await expect(page.locator('#cue')).toHaveValue(/INDEX 01 05:47:00/);
+  await expect(page.locator('#cue')).toHaveText(/INDEX 01 05:47:00/);
   await page.waitForTimeout(pastWarningDelayMs);
   await expect(warning(page)).toHaveCount(0);
   await expect(durationsNotice(page)).toHaveCount(0);
@@ -179,7 +179,7 @@ test('saving the same cue again retries a failed POST', async ({ page }) => {
     await save(page);
     expect(posts).toHaveLength(2);
   }).toPass();
-  await expect(page.getByTestId('cues-counter')).toHaveText('44 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 44 cues made');
   expect(posts[1].postDataJSON()).toEqual(posts[0].postDataJSON());
   // posted once accepted: saving it again posts nothing
   await save(page);
@@ -189,13 +189,13 @@ test('saving the same cue again retries a failed POST', async ({ page }) => {
 
 test('a save whose token has expired gets a new token and is posted again', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
   await fillForm(page, 'Forever\nPhobia', '00:00:00\n03:23:00');
 
   expireNextPosts = 1;
   await saveAndPost(page);
   // 44 only once the second POST, with the new token, has been accepted
-  await expect(page.getByTestId('cues-counter')).toHaveText('44 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 44 cues made');
   expect(posts.map(post => post.headers().authorization)).toEqual(['Bearer test-token-1', 'Bearer test-token-2']);
   expect(posts[1].postDataJSON()).toEqual(posts[0].postDataJSON());
   expect(tokensIssued).toBe(2);
@@ -216,5 +216,5 @@ test('the save still downloads and posts when the local storage is full', async 
   const post = (await saveAndPost(page)).postDataJSON();
   expect(post.clientId).toBeUndefined();
   expect(post.appVersion).toMatch(appVersionPattern);
-  await expect(page.getByTestId('cues-counter')).toHaveText('43 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 43 cues made');
 });

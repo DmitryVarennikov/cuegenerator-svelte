@@ -5,8 +5,11 @@
   import type { CueInputState } from '../types';
   import { exampleCueInput, placeholders } from '../examples';
   import { trackSummary } from '../track-summary';
+  import { tracksBySourceLine } from '../cue-view';
   import OutputHeader from './output-header.svelte';
   import TimingWarning from './timing-warning.svelte';
+  import CueView from './cue-view.svelte';
+  import TracklistField from './tracklist-field.svelte';
 
   const cueGenerator = cueGeneratorFactory();
   const exampleCue = cueGenerator.create(exampleCueInput);
@@ -32,6 +35,37 @@
   // shown in the output header only: the store, and so the saved cue, keeps the cue and its diagnostics only
   const summary = $derived(trackSummary(output.tracks));
 
+  // a tracklist line and its TRACK block light up together: from a hover over either side, or the tracklist's caret.
+  // A hover over the cue wins, then the pointer over the tracklist (a blank line there lights nothing), then the caret
+  const trackAtLine = $derived(tracksBySourceLine(output.tracks));
+  let cueHover: number | undefined = $state();
+  let listPointerLine: number | undefined = $state();
+  let caretLine: number | undefined = $state();
+  const listLine = $derived(listPointerLine ?? caretLine);
+  const active = $derived(cueHover ?? (listLine === undefined ? undefined : trackAtLine.get(listLine)));
+  const litLine = $derived(active === undefined ? undefined : output.tracks[active]?.sourceLine);
+  // each side scrolls to what is lit only when an interaction on the other side lit it: these count those interactions
+  // (the tracklist's caret, typed or moved but not pasted, and its pointer onto another line; a hover onto another
+  // block). A hover ending, or a paste, changes what is lit without asking either side to scroll
+  let revealInCue = $state(0);
+  let revealInList = $state(0);
+  const onpointerline = (line: number | undefined) => {
+    if (line === listPointerLine) return;
+    listPointerLine = line;
+    if (line !== undefined) revealInCue++;
+  };
+  const oncaretline = (line: number | undefined, reveal: boolean) => {
+    caretLine = line;
+    if (reveal) revealInCue++;
+  };
+  const onhover = (track: number | undefined) => {
+    if (track === cueHover) return;
+    cueHover = track;
+    if (track !== undefined) revealInList++;
+  };
+  // typing in the tracklist: its caret takes over from the pointer over the cue too
+  let cueView: ReturnType<typeof CueView> | undefined = $state();
+
   $effect(() => {
     cueStore.set({
       input: { performer, title, fileName, fileType, trackList, regionsList },
@@ -44,9 +78,9 @@
   let warningHeight = $state(0);
   // ...and it keeps clear of the cue's scrollbars: inset by their gutters, which come and go with the cue's length,
   // its longest line and the box's size (0 with overlay scrollbars, where the slot lets the pointer through instead)
-  let cueBox: HTMLTextAreaElement | undefined = $state();
+  let cueBox: HTMLDivElement | undefined = $state();
   let gutter = $state({ right: 0, bottom: 0 });
-  const measureGutter = (box: HTMLTextAreaElement) => {
+  const measureGutter = (box: HTMLElement) => {
     const style = getComputedStyle(box);
     const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
     const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
@@ -101,12 +135,15 @@
       {/each}
     </select>
     <label for="trackList">Tracklist:</label>
-    <textarea
-      name="trackList"
-      id="trackList"
-      autocomplete="off"
+    <TracklistField
+      bind:value={trackList}
       placeholder={placeholders.trackList}
-      bind:value={trackList}></textarea>
+      {litLine}
+      reveal={revealInList}
+      {onpointerline}
+      {oncaretline}
+      ontype={() => cueView?.releasePointer()}
+    />
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help">Help</a></sup></label>
     <textarea
       name="regionsList"
@@ -118,14 +155,16 @@
   <section class="panel panel-right">
     <OutputHeader {summary} />
     <div class="output-body">
-      <textarea
-        id="cue"
-        bind:this={cueBox}
-        readonly
-        wrap="off"
-        value={cue}
-        aria-describedby={cue ? undefined : 'cue-empty-hint'}
-        style:padding-bottom={warningHeight ? `calc(${warningHeight}px + 1rem)` : undefined}></textarea>
+      <CueView
+        bind:this={cueView}
+        bind:element={cueBox}
+        {cue}
+        tracks={output.tracks}
+        {active}
+        reveal={revealInCue}
+        {onhover}
+        paddingBottom={warningHeight ? `calc(${warningHeight}px + 0.5rem)` : undefined}
+      />
       {#if !cue}
         <!-- the empty cue: what to do, and a dimmed example of what comes out (decorative: not the cue's text) -->
         <div class="empty" data-testid="cue-empty">
@@ -187,7 +226,8 @@
   }
   input,
   select,
-  textarea {
+  textarea,
+  .output-body :global(#cue) {
     box-sizing: border-box;
     min-width: 0;
     margin: 0;
@@ -221,14 +261,14 @@
     background-size: 0.3125rem 0.3125rem;
     background-repeat: no-repeat;
   }
-  textarea {
-    padding: 0.5rem 0.625rem;
+  textarea,
+  .output-body :global(#cue) {
     font-family: var(--font-mono);
     font-size: var(--font-size-mono);
     line-height: var(--line-height-mono);
   }
-  #trackList {
-    height: 100%;
+  textarea {
+    padding: 0.5rem 0.625rem;
   }
   #regionsList {
     height: 10em;
@@ -243,7 +283,8 @@
   /* the rows are 0.5rem apart: a ring 1px off the field stays clear of the next one */
   select:focus-visible,
   textarea:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  .output-body :global(#cue:focus-visible) {
     outline-offset: 1px;
   }
   /* the cue, and what floats over it: the empty state and the timing warning */
@@ -252,17 +293,18 @@
     min-height: 0;
   }
   /* read-only by its look: a step below the fields' cream, and the arrow cursor, not the text cursor */
-  #cue {
+  .output-body :global(#cue) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    padding: 0;
     background-color: var(--color-surface-readonly);
     cursor: default;
     /* a cue line never wraps: the box scrolls sideways instead */
     white-space: pre;
     overflow-wrap: normal;
-    overflow-x: auto;
+    overflow: auto;
   }
   .empty {
     position: absolute;
@@ -304,11 +346,9 @@
       grid-template-rows: none;
     }
     /* 16px: iOS zooms into a field with smaller text on focus */
-    textarea {
+    textarea,
+    .output-body :global(#cue) {
       font-size: var(--font-size-body);
-    }
-    #trackList {
-      height: 12em;
     }
     .output-body {
       height: 24em;

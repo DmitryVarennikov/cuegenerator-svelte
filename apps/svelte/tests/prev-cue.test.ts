@@ -16,7 +16,7 @@ async function expectSavedCue(page: Page) {
   await expect(page.getByLabel('File type:')).toHaveValue('AAC');
   await expect(page.getByLabel('Tracklist:')).toHaveValue('Forever\nPhobia');
   await expect(page.getByLabel('Timings:')).toHaveValue('00:00:00\n03:23:00');
-  await expect(page.locator('#cue')).toHaveValue(/TITLE "Outcast"[\s\S]*INDEX 01 03:23:00/);
+  await expect(page.locator('#cue')).toHaveText(/TITLE "Outcast"[\s\S]*INDEX 01 03:23:00/);
 }
 
 /** Loads the previous cue by mouse or by keyboard (Enter on the focused button), then checks the form. */
@@ -36,7 +36,7 @@ async function editForm(page: Page) {
   await page.getByLabel('Title:').fill('Something else');
   await page.getByLabel('File type:').selectOption('FLAC');
   await page.getByLabel('Timings:').fill('');
-  await expect(page.locator('#cue')).toHaveValue(/TITLE "Something else"/);
+  await expect(page.locator('#cue')).toHaveText(/TITLE "Something else"/);
 }
 
 test.beforeEach(async ({ page }) => {

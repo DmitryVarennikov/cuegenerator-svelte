@@ -12,7 +12,7 @@ test('the built site calls the API on its own origin', async ({ page }) => {
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 42 } }));
 
   await page.goto('/');
-  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
 
   const origin = new URL(page.url()).origin;
   expect(apiCalls).toEqual([`${origin}/api`, `${origin}/api/counter`]);

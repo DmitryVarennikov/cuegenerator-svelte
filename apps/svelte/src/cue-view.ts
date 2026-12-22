@@ -1,0 +1,78 @@
+import { tokenizeCueLine, type CueToken, type CueTrackSpan } from '@cuegenerator-v2/core';
+
+/**
+ * What the cue box renders: the cue's lines with core's tokens, grouped in blocks (the lines before the first track,
+ * then each track's TRACK block, from core's track spans). The app only groups what core returns: it parses nothing.
+ */
+
+/** One line of the cue: its tokens, and whether a newline follows it (every line but the last). */
+export type CueLine = { key: string; tokens: CueToken[]; newline: boolean };
+/** A run of the cue's lines: `track` is the index of the track (in core's `tracks`) whose TRACK block it is. */
+export type CueBlock = { key: string; track?: number; lines: CueLine[] };
+
+/**
+ * Makes the cue's blocks, reusing the line objects of the last call for the lines that did not change: the page's
+ * keyed `{#each}` then leaves those lines' elements alone, so typing re-renders only the lines it changed.
+ */
+export function createCueBlocks(tokenizeLine: (line: string) => CueToken[] = tokenizeCueLine) {
+  let previous = new Map<string, CueLine>();
+  return (cue: string, tracks: readonly Pick<CueTrackSpan, 'cueStartLine' | 'cueEndLine'>[]): CueBlock[] => {
+    const current = new Map<string, CueLine>();
+    const texts = cue === '' ? [] : cue.split('\n');
+    const block = (key: string, from: number, to: number, track?: number): CueBlock => {
+      // a line's key is its text and how many lines of the block had that text before it, so keys stay unique
+      const seen = new Map<string, number>();
+      const lines: CueLine[] = [];
+      for (let i = from; i < to; i++) {
+        const text = texts[i];
+        const nth = seen.get(text) ?? 0;
+        seen.set(text, nth + 1);
+        const newline = i < texts.length - 1;
+        const key = `${nth}${newline ? '\n' : ''}:${text}`;
+        const line = current.get(key) ?? previous.get(key) ?? { key, tokens: tokenizeLine(text), newline };
+        current.set(key, line);
+        lines.push(line);
+      }
+      return track === undefined ? { key, lines } : { key, track, lines };
+    };
+    const blocks: CueBlock[] = [];
+    let next = 0;
+    tracks.forEach((span, i) => {
+      if (span.cueStartLine > next) blocks.push(block(`before-${i}`, next, span.cueStartLine));
+      blocks.push(block(`track-${i}`, span.cueStartLine, span.cueEndLine + 1, i));
+      next = span.cueEndLine + 1;
+    });
+    if (next < texts.length) blocks.push(block('after', next, texts.length));
+    previous = current;
+    return blocks;
+  };
+}
+
+/** The index of the track (in core's `tracks`) that each tracklist line became; a line that made none has no entry. */
+export const tracksBySourceLine = (tracks: readonly Pick<CueTrackSpan, 'sourceLine'>[]): Map<number, number> =>
+  new Map(tracks.map((span, i) => [span.sourceLine, i]));
+
+/** The 0-based line of `text` (split on '\n') that the caret at `offset` is on. */
+export function lineAtOffset(text: string, offset: number): number {
+  let line = 0;
+  for (let at = text.indexOf('\n'); at !== -1 && at < offset; at = text.indexOf('\n', at + 1)) line++;
+  return line;
+}
+
+/**
+ * The scrollTop that brings an item into a scrolled box's view by the shortest scroll, or undefined when it is in view
+ * already. `item.top` is measured from the top of the box's content; `inset` is what the box keeps clear of its view
+ * at the top and bottom (its padding, what floats over it). An item taller than the view shows its top.
+ */
+export function revealScrollTop(
+  box: { scrollTop: number; clientHeight: number },
+  item: { top: number; height: number },
+  inset: { top: number; bottom: number } = { top: 0, bottom: 0 }
+): number | undefined {
+  const viewTop = box.scrollTop + inset.top;
+  const viewBottom = box.scrollTop + box.clientHeight - inset.bottom;
+  const itemBottom = item.top + item.height;
+  if (item.top >= viewTop && itemBottom <= viewBottom) return undefined;
+  if (item.top < viewTop || item.height > viewBottom - viewTop) return Math.max(0, item.top - inset.top);
+  return itemBottom - box.clientHeight + inset.bottom;
+}

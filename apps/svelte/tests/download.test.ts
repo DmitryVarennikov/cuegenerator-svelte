@@ -54,12 +54,12 @@ test('the download is the cue text, byte for byte, as a binary Blob whose URL is
 
   expect(download.suggestedFilename()).toBe('ace of spades.cue');
   const bytes = await readFile(await download.path());
-  const shown = await page.locator('#cue').inputValue();
+  const shown = (await page.locator('#cue').textContent()) ?? '';
   expect(shown).toContain('PERFORMER "Motörhead"');
   expect(bytes.equals(Buffer.from(shown, 'utf8'))).toBe(true);
   // the save's POST waits (at most a timeout) for App Check: let the clock run that out
   await page.clock.runFor(1000);
-  // and the cue the save posts (the raw cue text, not the textarea's) is the same text
+  // and the cue the save posts (the raw cue text, not the cue box's) is the same text
   await expect.poll(() => posts.length).toBe(1);
   expect(bytes.equals(Buffer.from(posts[0].postDataJSON().cue, 'utf8'))).toBe(true);
 
@@ -85,5 +85,5 @@ test('a cue without a file name downloads as Untitled.cue', async ({ page }) => 
   ]);
   expect(download.suggestedFilename()).toBe('Untitled.cue');
   const bytes = await readFile(await download.path());
-  expect(bytes.toString('utf8')).toBe(await page.locator('#cue').inputValue());
+  expect(bytes.toString('utf8')).toBe(await page.locator('#cue').textContent());
 });
