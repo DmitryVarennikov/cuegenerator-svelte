@@ -204,6 +204,9 @@ test('copying part of the cue, across lines and blocks, gives exactly that part 
 test('the browser’s own text of a selection in the cue is the cue’s, with no line added for the elements', async ({
   page
 }) => {
+  // the text, not the motion: the caret's track scrolls the cue to its block, and boxes measured while that smooth
+  // scroll is under way would start the drag on another line
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await fillForm(page);
