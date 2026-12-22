@@ -151,7 +151,7 @@ test('the formats it lists are the ones the Timings box reads', async ({ page })
   for (const example of examples) {
     await page.getByLabel('Timings:').fill(`${firstLineLike(example)}\n${example}`);
     // the second track's INDEX now comes from the example, not from the tracklist's 00:20
-    await expect(page.locator('#cue'), example).toHaveValue(/TRACK 02[^]*INDEX 01 (?!00:20:00)\d+:\d{2}:\d{2}/);
+    await expect(page.locator('#cue'), example).toHaveText(/TRACK 02[^]*INDEX 01 (?!00:20:00)\d+:\d{2}:\d{2}/);
   }
 });
 
