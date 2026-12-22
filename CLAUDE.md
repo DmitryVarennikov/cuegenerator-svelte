@@ -95,7 +95,7 @@ When a correction repeats a rule below that nothing enforces, enforce it in the 
 
 | Rule | Enforced by |
 | --- | --- |
-| Existing tracklist formats keep their output | `packages/core/src/format-catalog.test.ts` (golden master `packages/core/src/__golden__/format-catalog.txt`) |
+| Existing tracklist formats keep their output | `packages/core/src/format-catalog.test.ts` (one golden file per format in `packages/core/src/__golden__/format-catalog/`) |
 | Nothing in the app writes to the browser console (exceptions on the line, dated and approved) | ESLint `no-console`; `apps/svelte/src/firebase.test.ts` for the Firebase config |
 | Firebase is initialised once, in `apps/svelte/src/firebase.ts` | ESLint `no-restricted-imports` of `initializeApp` |
 | e2e tests take `test` from `apps/svelte/tests/fixtures.ts` | ESLint `no-restricted-imports`, over the folder in `apps/svelte/e2e-files.json` |
