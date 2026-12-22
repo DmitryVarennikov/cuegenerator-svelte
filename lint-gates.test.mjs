@@ -26,6 +26,12 @@ const probes = [
   // PR #14: the Firebase config was printed to the browser console
   ['apps/svelte/src/probe.ts', "console.info('Firebase', {});\n", 'no-console'],
   ['apps/svelte/src/routes/probe.svelte', '<script lang="ts">\n  console.log(\'x\');\n</script>\n', 'no-console'],
+  // PR #14: +layout.ts and AnalyticService each called initializeApp
+  [
+    'apps/svelte/src/routes/+layout.ts',
+    "import { initializeApp } from 'firebase/app';\ninitializeApp({});\n",
+    'no-restricted-imports'
+  ],
   // PR #16: legacy Svelte syntax that runes mode only warns about, or compiles silently
   ['apps/svelte/src/routes/probe.svelte', '<div><slot /></div>\n', 'svelte/valid-compile'],
   ['apps/svelte/src/routes/probe.svelte', '<button on:click={() => {}}>x</button>\n', 'svelte/valid-compile'],

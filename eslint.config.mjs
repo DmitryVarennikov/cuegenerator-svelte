@@ -14,6 +14,20 @@ import e2eFiles from './apps/svelte/e2e-files.json' with { type: 'json' };
 const app = 'apps/svelte';
 const core = 'packages/core';
 
+// legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all (callback props replace it)
+const noEventDispatcher = {
+  name: 'svelte',
+  importNames: ['createEventDispatcher'],
+  message: 'Deprecated in Svelte 5: take a callback prop instead.'
+};
+// one Firebase app: PR #14 removed a second initializeApp (in +layout.ts and AnalyticService)
+const firebaseAppOwner = `${app}/src/firebase.ts`;
+const firebaseAppOnce = {
+  name: 'firebase/app',
+  importNames: ['initializeApp'],
+  message: `Import firebaseApp from ${firebaseAppOwner}: it is the only place that calls initializeApp.`
+};
+
 export default defineConfig([
   {
     ignores: [
@@ -52,20 +66,7 @@ export default defineConfig([
       // whatever reaches the browser console is public: PR #14 printed the Firebase config there. An exception goes on
       // its line: `// eslint-disable-next-line no-console -- <reason>; expires <date>; approved-by: <GitHub user>`
       'no-console': 'error',
-      // legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all, so ban the import
-      // (callback props replace it)
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'svelte',
-              importNames: ['createEventDispatcher'],
-              message: 'Deprecated in Svelte 5: take a callback prop instead.'
-            }
-          ]
-        }
-      ]
+      'no-restricted-imports': ['error', { paths: [noEventDispatcher, firebaseAppOnce] }]
     }
   },
   {
@@ -93,6 +94,11 @@ export default defineConfig([
         }
       ]
     }
+  },
+  {
+    // the owner of the Firebase app, and its test
+    files: [firebaseAppOwner, `${app}/src/firebase.test.ts`],
+    rules: { 'no-restricted-imports': ['error', { paths: [noEventDispatcher] }] }
   },
   {
     // components and rune modules (`*.svelte.ts`): svelte recommended sends both to svelte-eslint-parser, which needs
