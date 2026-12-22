@@ -132,6 +132,8 @@ test("the timing warning's Help link shows a focus ring of at least 3:1 on the w
 
 test('every link of the help page shows a focus ring of at least 3:1 on keyboard focus', async ({ page }) => {
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell, its content mounts later
+  await expect(page.getByRole('heading', { name: 'Nero Burning ROM' })).toBeAttached();
   const names = await tabThrough(page);
   expect(names).toEqual(
     expect.arrayContaining([
@@ -240,6 +242,8 @@ test('at 360px the help images fit the viewport, keep their size attributes, and
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell, its content mounts later
+  await expect(page.getByRole('heading', { name: 'Nero Burning ROM' })).toBeAttached();
   const images = page.locator('img[src*="images/help/"]');
   const count = await images.count();
   expect(count).toBe(12);

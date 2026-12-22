@@ -14,6 +14,9 @@ async function gotoHelp(page: Page) {
   await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 48213 } }));
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell. It mounts in one go, so
+  // once its last heading shows, every section, screenshot and format is there to read
+  await expect(page.getByRole('heading', { name: 'What the Timings box reads' })).toBeVisible();
 }
 
 test('the intro says what the Timings box is for, that its times override the tracklist, and links back', async ({
@@ -151,7 +154,7 @@ test('the formats it lists are the ones the Timings box reads', async ({ page })
   for (const example of examples) {
     await page.getByLabel('Timings:').fill(`${firstLineLike(example)}\n${example}`);
     // the second track's INDEX now comes from the example, not from the tracklist's 00:20
-    await expect(page.locator('#cue'), example).toHaveValue(/TRACK 02[^]*INDEX 01 (?!00:20:00)\d+:\d{2}:\d{2}/);
+    await expect(page.locator('#cue'), example).toHaveText(/TRACK 02[^]*INDEX 01 (?!00:20:00)\d+:\d{2}:\d{2}/);
   }
 });
 
