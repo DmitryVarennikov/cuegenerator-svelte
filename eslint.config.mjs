@@ -22,13 +22,18 @@ const noEventDispatcher = {
   importNames: ['createEventDispatcher'],
   message: 'Deprecated in Svelte 5: take a callback prop instead.'
 };
-// one Firebase app: PR #14 removed a second initializeApp (in +layout.ts and AnalyticService)
+// one Firebase app: PR #14 removed a second initializeApp (in +layout.ts and AnalyticService). The SDK exports it from
+// firebase/app and its own package @firebase/app; the compat SDK's default export carries it too, so that one goes whole.
 const firebaseAppOwner = `${app}/src/firebase.ts`;
-const firebaseAppOnce = {
-  name: 'firebase/app',
-  importNames: ['initializeApp'],
-  message: `Import firebaseApp from ${firebaseAppOwner}: it is the only place that calls initializeApp.`
-};
+const firebaseAppMessage = `Import firebaseApp from ${firebaseAppOwner}: it is the only place that calls initializeApp.`;
+const firebaseAppOnce = [
+  { name: 'firebase/app', importNames: ['initializeApp'], message: firebaseAppMessage },
+  { name: '@firebase/app', importNames: ['initializeApp'], message: firebaseAppMessage },
+  { name: 'firebase/compat/app', message: firebaseAppMessage }
+];
+// the app's import bans, defined once: a block that sets no-restricted-imports replaces the rule's options, so the
+// e2e block below spreads these into its own
+const appImportBans = [noEventDispatcher, ...firebaseAppOnce];
 
 // whatever reaches the browser console is public: PR #14 printed the Firebase config there. Through the global
 // objects too (`window.console.log`), which no-console does not see.
@@ -88,7 +93,7 @@ export default defineConfig([
       // no directive may switch off every rule at once (`/* eslint-disable */`), and each one says why
       '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
       '@eslint-community/eslint-comments/require-description': 'error',
-      'no-restricted-imports': ['error', { paths: [noEventDispatcher, firebaseAppOnce] }]
+      'no-restricted-imports': ['error', { paths: appImportBans }]
     }
   },
   {
@@ -103,6 +108,7 @@ export default defineConfig([
         'error',
         {
           paths: [
+            ...appImportBans,
             {
               name: '@playwright/test',
               message: "Import from './fixtures': its test blocks third-party requests."

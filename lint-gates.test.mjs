@@ -75,6 +75,27 @@ const probes = [
     "import { initializeApp } from 'firebase/app';\ninitializeApp({});\n",
     'no-restricted-imports'
   ],
+  [
+    'apps/svelte/src/probe.ts',
+    "import { initializeApp } from '@firebase/app';\ninitializeApp({});\n",
+    'no-restricted-imports'
+  ],
+  [
+    'apps/svelte/src/probe.ts',
+    "import firebase from 'firebase/compat/app';\nfirebase.initializeApp({});\n",
+    'no-restricted-imports'
+  ],
+  // the e2e block sets no-restricted-imports again: it must keep the app's bans
+  [
+    `${e2e}/probe.test.ts`,
+    "import { initializeApp } from 'firebase/app';\ninitializeApp({});\n",
+    'no-restricted-imports'
+  ],
+  [
+    `${e2e}/probe.test.ts`,
+    "import { createEventDispatcher } from 'svelte';\ncreateEventDispatcher();\n",
+    'no-restricted-imports'
+  ],
   // PR #16: legacy Svelte syntax that runes mode only warns about, or compiles silently
   ['apps/svelte/src/routes/probe.svelte', '<div><slot /></div>\n', 'svelte/valid-compile'],
   ['apps/svelte/src/routes/probe.svelte', '<button on:click={() => {}}>x</button>\n', 'svelte/valid-compile'],
