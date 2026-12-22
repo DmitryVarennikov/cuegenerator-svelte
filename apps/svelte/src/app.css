@@ -18,6 +18,14 @@
   --color-accent-hover: #fcdf79; /* the mustard the logo had */
   --color-accent-active: #e6bc3f;
   --color-accent-ink: #1c1a17; /* text on the accent: 11.5:1 */
+  /* the cue, coloured by core's tokens on --color-surface-readonly: cue commands dimmed, values in ink, times in a deep
+     amber (the accent, darkened to read on cream) */
+  --color-cue-keyword: var(--color-text-on-surface-secondary); /* 5.2:1, 4.9:1 on --color-linked */
+  --color-cue-value: var(--color-text-on-surface); /* 12.0:1, 11.2:1 on --color-linked */
+  --color-cue-time: #7d5200; /* 5.4:1, 5.1:1 on --color-linked; 6.5:1 on --color-surface */
+  /* a tracklist line and its TRACK block, lit together: a wash of the accent, edged in the deep amber */
+  --color-linked: rgb(244 207 93 / 0.35);
+  --color-linked-edge: var(--color-cue-time);
   --color-warning: #e39a4e; /* 6.0:1 on --color-warning-surface */
   --color-warning-surface: #352a1d; /* opaque, so a focus ring is measured against it */
   /* hairlines: decoration only, never the only thing that marks a control */
@@ -53,6 +61,7 @@
   --duration-state: 160ms;
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1); /* something appearing: the timing warning, "Copied" */
   --duration-enter: 240ms;
+  --duration-roll: 400ms; /* the counter's digits rolling up to a new count, on --ease-enter */
 
   /* depth: only what floats over the cue (the timing warning) */
   --shadow-float: 0 0.25rem 1rem rgb(28 26 23 / 0.28);

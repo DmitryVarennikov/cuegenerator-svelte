@@ -103,7 +103,7 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
   await page.goto('/');
   await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
   await fillForm(page);
-  const cue = await page.locator('#cue').inputValue();
+  const cue = (await page.locator('#cue').textContent()) ?? '';
 
   const [post] = await Promise.all([page.waitForRequest(isCounterPost), copyButton(page).click()]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(cue);
@@ -158,7 +158,7 @@ test('Copy and Download post the same body for the same cue', async ({ page }) =
   const [copied] = await Promise.all([page.waitForRequest(isCounterPost), copyButton(page).click()]);
   // another cue, then back: Download posts the first one's twin
   await fillForm(page, fiveTracks, 'Live at Glastonbury 2');
-  await expect(page.locator('#cue')).toHaveValue(/Glastonbury 2/);
+  await expect(page.locator('#cue')).toHaveText(/Glastonbury 2/);
   const [downloaded] = await Promise.all([
     page.waitForRequest(isCounterPost),
     page.waitForEvent('download'),
@@ -291,8 +291,9 @@ test("the timing warning never blocks the cue's scrollbars: the pointer reaches 
   const hits = (x: number, y: number) =>
     page.evaluate(
       ([x, y]) => {
+        // the cue's text is in elements of its own: a point on any of them is on the cue
         const el = document.elementFromPoint(x, y);
-        return el?.id || el?.tagName.toLowerCase();
+        return el?.closest('#cue')?.id || el?.id || el?.tagName.toLowerCase();
       },
       [x, y]
     );
@@ -392,7 +393,7 @@ test('the empty cue shows what to do and a dimmed example, gone once there is a 
   await expect(example).toHaveAttribute('aria-hidden', 'true');
   await expect(example).toContainText('PERFORMER "Bonobo"');
   await expect(example).toHaveCSS('user-select', 'none');
-  await expect(page.locator('#cue')).toHaveValue('');
+  await expect(page.locator('#cue')).toHaveText('');
 
   await page.getByLabel('Performer:').fill('Various');
   await expect(empty).toHaveCount(0);
@@ -406,7 +407,12 @@ test('the cue looks read-only by its surface and cursor, with no read-only image
   });
   await page.goto('/');
   await fillForm(page);
-  await expect(page.locator('#cue')).toHaveAttribute('readonly', '');
+  // output, not a field: nothing in it can be edited
+  expect(
+    await page
+      .locator('#cue')
+      .evaluate(el => !!((el as HTMLElement).isContentEditable || el.querySelector('[contenteditable]')))
+  ).toBe(false);
   await expect(page.locator('#cue')).toHaveCSS('cursor', 'default');
   await expect(page.locator('#cue')).toHaveCSS('background-image', 'none');
   const field = await page.locator('#performer').evaluate(el => getComputedStyle(el).backgroundColor);

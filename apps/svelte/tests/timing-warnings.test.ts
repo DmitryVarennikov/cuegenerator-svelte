@@ -95,7 +95,7 @@ test('a tracklist of track lengths shows the converted notice', async ({ page })
   await expect(durationsNotice(page)).toHaveText(
     'These looked like track lengths, so they were converted to start times.'
   );
-  await expect(page.locator('#cue')).toHaveValue(/INDEX 01 04:11:00/);
+  await expect(page.locator('#cue')).toHaveText(/INDEX 01 04:11:00/);
   await page.waitForTimeout(pastWarningDelayMs);
   await expect(warning(page)).toHaveCount(0);
 });
@@ -104,7 +104,7 @@ test('good input shows no warning or notice', async ({ page }) => {
   await page.goto('/');
   await fillForm(page, 'Forever\nPhobia\nWhatever It May Take', '00:00:00\n03:23:00\n05:47:00');
 
-  await expect(page.locator('#cue')).toHaveValue(/INDEX 01 05:47:00/);
+  await expect(page.locator('#cue')).toHaveText(/INDEX 01 05:47:00/);
   await page.waitForTimeout(pastWarningDelayMs);
   await expect(warning(page)).toHaveCount(0);
   await expect(durationsNotice(page)).toHaveCount(0);

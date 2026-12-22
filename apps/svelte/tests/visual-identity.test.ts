@@ -50,6 +50,10 @@ const style = (page: Page, selector: string, property: string, pseudo?: string) 
 
 const pageBackground = (page: Page) => style(page, 'body', 'background-color');
 
+/** A field's fill: the Tracklist's is drawn by the backdrop behind it (its textarea is transparent over it). */
+const fill = (page: Page, selector: string) =>
+  selector === '#trackList' ? style(page, '.backdrop', 'background-color') : style(page, selector, 'background-color');
+
 // --- A2.1 type ---------------------------------------------------------------------------------------------------------
 
 test('the interface is set in IBM Plex Sans, the tracklist, timings and cue in IBM Plex Mono, all served by the site', async ({
@@ -164,7 +168,9 @@ test('the page is a warm near-black, the fields cream, the primary action mustar
   await fillForm(page);
   expect(await pageBackground(page)).toBe('rgb(28, 26, 23)');
   for (const selector of ['#performer', '#trackList'])
-    expect(await style(page, selector, 'background-color'), selector).toBe('rgb(255, 249, 230)');
+    expect(await fill(page, selector), selector).toBe('rgb(255, 249, 230)');
+  // the Tracklist's text is over its backdrop, which tints a line behind it
+  expect(await style(page, '#trackList', 'background-color')).toBe('rgba(0, 0, 0, 0)');
   // the cue is output: a step below the fields' cream
   expect(await style(page, '#cue', 'background-color')).toBe('rgb(239, 229, 202)');
   // retried: the colour eases in from the disabled state
@@ -217,7 +223,7 @@ test('text has at least 4.5:1 on its background, the fields 3:1 to the page', as
 
   // a field's boundary is its fill: the cream against the page
   for (const selector of ['#performer', '#fileType', '#trackList', '#cue'])
-    expect(contrast(await style(page, selector, 'background-color'), bg), selector).toBeGreaterThanOrEqual(3);
+    expect(contrast(await fill(page, selector), bg), selector).toBeGreaterThanOrEqual(3);
 });
 
 test('the help page keeps 4.5:1 text on its cream surface', async ({ page }) => {

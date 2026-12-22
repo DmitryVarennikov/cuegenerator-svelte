@@ -178,7 +178,7 @@ async function expectNoHorizontalPageScroll(page: Page, width: number) {
 async function expectCueLinesUnwrapped(page: Page) {
   const cue = page.locator('#cue');
   await expect(cue).toHaveCSS('white-space', 'pre');
-  await expect(cue).toHaveValue(new RegExp(`TITLE "${longTitle.replace(/[()]/g, '\\$&')}"`));
+  await expect(cue).toHaveText(new RegExp(`TITLE "${longTitle.replace(/[()]/g, '\\$&')}"`));
   const [scrollWidth, clientWidth] = await cue.evaluate(el => [el.scrollWidth, el.clientWidth]);
   expect(scrollWidth).toBeGreaterThan(clientWidth);
 }
