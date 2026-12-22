@@ -103,7 +103,11 @@ jobs:
             printf '%s\n' "$result"
             exit 1
           fi
-          url=$(jq -er '.result["cuegenerator-v3"].url' <<<"$result")
+          if ! url=$(jq -er '.result["cuegenerator-v3"].url' <<<"$result"); then
+            echo "::error::the channel deploy's result has no cuegenerator-v3 URL"
+            printf '%s\n' "$result"
+            exit 1
+          fi
           if [[ ! "$url" =~ ^https://cuegenerator-v3--[A-Za-z0-9-]+\.web\.app/?$ ]]; then
             echo "::error::the channel deploy gave no preview channel URL of the expected shape"
             exit 1
