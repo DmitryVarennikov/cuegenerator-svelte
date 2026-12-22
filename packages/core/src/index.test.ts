@@ -15,6 +15,10 @@ describe('public API', () => {
     ).toContain('TITLE "Song"');
     expect(core.CueGenerator).toBeDefined();
   });
+  it('exports the file types, MP3 first', () => {
+    expect(core.fileTypes).toStrictEqual(['MP3', 'AAC', 'AIFF', 'ALAC', 'BINARY', 'FLAC', 'MOTOROLA', 'WAVE']);
+    expect(Object.isFrozen(core.fileTypes)).toBe(true);
+  });
   it('exports the cue tokenizer', () => {
     expect(core.tokenizeCue('TRACK 01')).toStrictEqual([core.tokenizeCueLine('TRACK 01')]);
   });

@@ -1,11 +1,10 @@
 <script module lang="ts">
-  import { cueGeneratorFactory } from '@cuegenerator-v2/core';
+  import { cueGeneratorFactory, fileTypes } from '@cuegenerator-v2/core';
   import { cueStore } from '../stores';
   import type { CueInputState } from '../types';
   import TimingWarning from './timing-warning.svelte';
 
   const cueGenerator = cueGeneratorFactory();
-  const fileTypes = ['MP3', 'AAC', 'AIFF', 'ALAC', 'BINARY', 'FLAC', 'MOTOROLA', 'WAVE'];
 </script>
 
 <script lang="ts">

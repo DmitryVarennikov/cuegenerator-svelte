@@ -1,24 +1,10 @@
+import { fileTypes } from './file-types';
+
 export type CueTokenKind = 'keyword' | 'string' | 'time' | 'number' | 'plain';
 export type CueToken = { kind: CueTokenKind; text: string };
 
 // the cue commands the generator writes, REM and the file types a FILE line can end with
-const keywords = new Set([
-  'PERFORMER',
-  'TITLE',
-  'FILE',
-  'TRACK',
-  'INDEX',
-  'AUDIO',
-  'REM',
-  'MP3',
-  'AAC',
-  'AIFF',
-  'ALAC',
-  'BINARY',
-  'FLAC',
-  'MOTOROLA',
-  'WAVE',
-]);
+const keywords = new Set(['PERFORMER', 'TITLE', 'FILE', 'TRACK', 'INDEX', 'AUDIO', 'REM', ...fileTypes]);
 
 // a run of whitespace, a word or a quote: every character falls in one of them
 const pieces = /\s+|[^\s"]+|"/g;

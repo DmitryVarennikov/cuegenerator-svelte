@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { cueGeneratorFactory } from './cue-generator';
 import { tokenizeCue, tokenizeCueLine } from './cue-tokenizer';
+import { fileTypes } from './file-types';
 import type { CueToken } from './cue-tokenizer';
 
 const kinds = (tokens: CueToken[]) => tokens.map(({ kind, text }) => [kind, text]);
@@ -59,7 +60,7 @@ describe('tokenizeCueLine', () => {
     expect(kinds(tokenizeCueLine(line))).toStrictEqual(expected);
   });
 
-  it.each(['WAVE', 'AIFF', 'BINARY', 'MOTOROLA', 'FLAC', 'AAC', 'ALAC', 'MP3'])('reads the file type %s', (type) => {
+  it.each(fileTypes)('reads the file type %s', (type) => {
     expect(tokenizeCueLine(`FILE "a" ${type}`).at(-1)).toStrictEqual({ kind: 'keyword', text: type });
   });
 
