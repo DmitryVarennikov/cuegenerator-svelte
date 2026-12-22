@@ -44,6 +44,27 @@
   const listLine = $derived(listPointerLine ?? caretLine);
   const active = $derived(cueHover ?? (listLine === undefined ? undefined : trackAtLine.get(listLine)));
   const litLine = $derived(active === undefined ? undefined : output.tracks[active]?.sourceLine);
+  // each side scrolls to what is lit only when an interaction on the other side lit it: these count those interactions
+  // (the tracklist's caret, typed or moved but not pasted, and its pointer onto another line; a hover onto another
+  // block). A hover ending, or a paste, changes what is lit without asking either side to scroll
+  let revealInCue = $state(0);
+  let revealInList = $state(0);
+  const onpointerline = (line: number | undefined) => {
+    if (line === listPointerLine) return;
+    listPointerLine = line;
+    if (line !== undefined) revealInCue++;
+  };
+  const oncaretline = (line: number | undefined, reveal: boolean) => {
+    caretLine = line;
+    if (reveal) revealInCue++;
+  };
+  const onhover = (track: number | undefined) => {
+    if (track === cueHover) return;
+    cueHover = track;
+    if (track !== undefined) revealInList++;
+  };
+  // typing in the tracklist: its caret takes over from the pointer over the cue too
+  let cueView: ReturnType<typeof CueView> | undefined = $state();
 
   $effect(() => {
     cueStore.set({
@@ -118,9 +139,10 @@
       bind:value={trackList}
       placeholder={placeholders.trackList}
       {litLine}
-      reveal={cueHover !== undefined}
-      onpointerline={line => (listPointerLine = line)}
-      oncaretline={line => (caretLine = line)}
+      reveal={revealInList}
+      {onpointerline}
+      {oncaretline}
+      ontype={() => cueView?.releasePointer()}
     />
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help">Help</a></sup></label>
     <textarea
@@ -134,12 +156,13 @@
     <OutputHeader {summary} />
     <div class="output-body">
       <CueView
+        bind:this={cueView}
         bind:element={cueBox}
         {cue}
         tracks={output.tracks}
         {active}
-        reveal={cueHover === undefined}
-        onhover={track => (cueHover = track)}
+        reveal={revealInCue}
+        {onhover}
         paddingBottom={warningHeight ? `calc(${warningHeight}px + 0.5rem)` : undefined}
       />
       {#if !cue}

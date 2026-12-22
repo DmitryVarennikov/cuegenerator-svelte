@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { CueTrackSpan } from '@cuegenerator-v2/core';
+  import { untrack } from 'svelte';
   import { createCueBlocks, revealScrollTop } from '../cue-view';
 
   const newline = '\n';
@@ -11,7 +12,7 @@
     cue,
     tracks,
     active,
-    reveal = false,
+    reveal = 0,
     onhover,
     paddingBottom,
     element = $bindable()
@@ -20,8 +21,11 @@
     tracks: readonly CueTrackSpan[];
     /** the track lit up (an index of `tracks`), from a hover here or in the tracklist, or the tracklist's caret */
     active?: number;
-    /** scroll the active track's block into view: it was lit from the tracklist */
-    reveal?: boolean;
+    /**
+     * bumped on each interaction with the tracklist (its caret, typed or moved, or the pointer onto another of its
+     * lines; never a paste): when the track lit changes with it, its block scrolls into view
+     */
+    reveal?: number;
     /** the track whose block the pointer is over, or undefined */
     onhover: (track: number | undefined) => void;
     /** room kept free at the bottom (the timing warning floats there) */
@@ -32,14 +36,38 @@
   const blocksOf = createCueBlocks();
   const blocks = $derived(blocksOf(cue, tracks));
 
-  const onpointerover = (event: PointerEvent) => {
-    const block = (event.target as Element).closest<HTMLElement>('[data-track]');
-    onhover(block ? Number(block.dataset.track) : undefined);
+  const trackOf = (target: Element | null) => {
+    const block = target?.closest<HTMLElement>('[data-track]');
+    return block && element?.contains(block) ? Number(block.dataset.track) : undefined;
   };
+  // where the pointer last was over the cue (undefined once it left, or the caret took over): a scroll under a still
+  // pointer brings another block under it, which lights up in turn
+  let pointer: { x: number; y: number } | undefined;
+  const onpointerover = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    onhover(trackOf(event.target as Element));
+  };
+  const onpointermove = onpointerover;
+  const onpointerleave = () => {
+    pointer = undefined;
+    onhover(undefined);
+  };
+  const onscroll = () => {
+    if (pointer) onhover(trackOf(document.elementFromPoint(pointer.x, pointer.y)));
+  };
+  /** Typing in the tracklist: its caret takes over, and the pointer here lights nothing until it moves again. */
+  export function releasePointer() {
+    pointer = undefined;
+    onhover(undefined);
+  }
 
-  // Ctrl/Cmd+A selects the cue only, as in a text field, not the whole page
+  // Ctrl/Cmd+A selects the cue only, as in a text field, not the whole page; by the key's place too (`code`), for a
+  // layout whose A key types another letter (ф, α), as a text field does. A Latin letter there (AZERTY's A key types
+  // q) is that letter's shortcut, not this one
+  const isSelectAll = ({ key, code }: KeyboardEvent) =>
+    key.toLowerCase() === 'a' || (code === 'KeyA' && !/^[a-z]$/i.test(key));
   const onkeydown = (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'a') return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !isSelectAll(event)) return;
     event.preventDefault();
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
   };
@@ -56,10 +84,20 @@
     event.preventDefault();
   };
 
-  // lit from the tracklist: bring the block into view, by the shortest scroll of the cue's own box (never the page)
+  // lit from the tracklist: bring the block into view, by the shortest scroll of the cue's own box (never the page).
+  // Only when the track lit changed in the same update as a new request: what is lit changing for any other reason (a
+  // hover here ending, a paste) leaves the box where the user put it
+  let settled: number | undefined;
+  let handled = 0;
   $effect(() => {
-    if (active === undefined || !reveal || !element) return;
-    const block = element.querySelector<HTMLElement>(`[data-track="${active}"]`);
+    const now = active;
+    if (reveal !== handled && now !== settled) untrack(() => revealBlock(now));
+    handled = reveal;
+    settled = now;
+  });
+  function revealBlock(track: number | undefined) {
+    if (track === undefined || !element) return;
+    const block = element.querySelector<HTMLElement>(`[data-track="${track}"]`);
     if (!block) return;
     const style = getComputedStyle(element);
     const top = revealScrollTop(
@@ -68,13 +106,15 @@
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
     if (top !== undefined) element.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
-  });
+  }
 </script>
 
 <!-- the cue as text, coloured by core's tokens. Every value is a text node (never markup): the cue holds what the
      user typed. A focusable, named region: a screen reader reads its lines as plain text, and the keyboard scrolls it -->
 <!-- a box that scrolls must take keyboard focus (to scroll it, and select or copy its text); its listeners only light
      a track up on hover and keep Ctrl/Cmd+A and copy to the cue's own text -->
+<!-- a known trade-off for the colours: the region has no caret, so from the keyboard only the whole cue can be selected
+     (Ctrl/Cmd+A), or taken with Copy; the read-only textarea it replaced let Shift+arrows select a range -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   id="cue"
@@ -85,7 +125,9 @@
   tabindex="0"
   style:padding-bottom={paddingBottom}
   {onpointerover}
-  onpointerleave={() => onhover(undefined)}
+  {onpointermove}
+  {onpointerleave}
+  {onscroll}
   {onkeydown}
   {oncopy}
 >

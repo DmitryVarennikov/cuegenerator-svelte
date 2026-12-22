@@ -187,7 +187,7 @@ for (const width of [360, 390, 760]) {
   test(`at ${width}px the form and the cue stack in one column, with no horizontal page scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    await expect(page.getByTestId('cues-counter')).toHaveText('48,213 cues made');
+    await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 48,213 cues made');
     await fillForm(page, { title: longTitle });
 
     // form first, the cue after it, both full width

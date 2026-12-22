@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { untrack } from 'svelte';
   import { lineAtOffset, revealScrollTop } from '../cue-view';
 
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9,20 +10,31 @@
     value = $bindable(''),
     placeholder,
     litLine,
-    reveal = false,
+    reveal = 0,
     onpointerline,
-    oncaretline
+    oncaretline,
+    ontype
   }: {
     value?: string;
     placeholder?: string;
     /** the tracklist line to light up (its track is lit), or undefined */
     litLine?: number;
-    /** scroll the lit line into view: it was lit from the cue */
-    reveal?: boolean;
-    /** the line under the pointer (blank lines too), or undefined when the pointer leaves */
+    /**
+     * bumped on each hover over the cue that lit another track: when the line lit changes with it, it scrolls into view
+     */
+    reveal?: number;
+    /**
+     * the line under the pointer (blank lines too), also after a scroll under a still pointer; undefined when the
+     * pointer leaves, or a key or an edit hands over to the caret (until the pointer moves again)
+     */
     onpointerline: (line: number | undefined) => void;
-    /** the line the caret is on, or undefined when the field loses focus */
-    oncaretline: (line: number | undefined) => void;
+    /**
+     * the line the caret is on, or undefined when the field loses focus; `reveal` is false for a paste, whose caret
+     * lights its track but must not scroll the cue
+     */
+    oncaretline: (line: number | undefined, reveal: boolean) => void;
+    /** a key or an edit in the field: the caret takes over from the pointer, here and over the cue */
+    ontype?: () => void;
   } = $props();
 
   let textarea: HTMLTextAreaElement | undefined = $state();
@@ -35,6 +47,13 @@
 
   const syncScroll = () => {
     if (textarea && backdrop) backdrop.scrollTop = textarea.scrollTop;
+  };
+  // where the pointer last was over the field (undefined once it left, or the caret took over)
+  let pointer: { x: number; y: number } | undefined;
+  const onscroll = () => {
+    syncScroll();
+    // a scroll under a still pointer (the wheel) brings another line under it
+    if (pointer) onpointerline(lineAtY(pointer.y));
   };
   const measure = () => {
     if (!textarea) return;
@@ -70,15 +89,43 @@
     }
     return undefined;
   };
-  const onpointermove = (event: PointerEvent) => onpointerline(lineAtY(event.clientY));
-  const caret = () => {
-    if (textarea) oncaretline(lineAtOffset(textarea.value, textarea.selectionStart));
+  const onpointermove = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    onpointerline(lineAtY(event.clientY));
+  };
+  const onpointerleave = () => {
+    pointer = undefined;
+    onpointerline(undefined);
+  };
+  const caret = (reveal = true) => {
+    if (textarea) oncaretline(lineAtOffset(textarea.value, textarea.selectionStart), reveal);
+  };
+  // typing: the caret lights its track, not a line the pointer was left on
+  const handOver = () => {
+    pointer = undefined;
+    onpointerline(undefined);
+    ontype?.();
+  };
+  const onkeydown = () => handOver();
+  const oninput = (event: Event) => {
+    handOver();
+    const { inputType } = event as InputEvent;
+    caret(inputType !== 'insertFromPaste' && inputType !== 'insertFromDrop');
   };
 
-  // lit from the cue: bring the line into view, by the shortest scroll of the textarea (the backdrop follows)
+  // lit from the cue: bring the line into view, by the shortest scroll of the textarea (the backdrop follows). Only
+  // when the line lit changed in the same update as a new request, as the cue does
+  let settled: number | undefined;
+  let handled = 0;
   $effect(() => {
-    if (litLine === undefined || !reveal || !textarea || !backdrop) return;
-    const line = backdrop.children[litLine] as HTMLElement | undefined;
+    const now = litLine;
+    if (reveal !== handled && now !== settled) untrack(() => revealLine(now));
+    handled = reveal;
+    settled = now;
+  });
+  function revealLine(lit: number | undefined) {
+    if (lit === undefined || !textarea || !backdrop) return;
+    const line = backdrop.children[lit] as HTMLElement | undefined;
     if (!line) return;
     const style = getComputedStyle(textarea);
     const top = revealScrollTop(
@@ -87,7 +134,7 @@
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
     if (top !== undefined) textarea.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
-  });
+  }
 </script>
 
 <div class="tracklist-field">
@@ -101,15 +148,16 @@
     {placeholder}
     bind:this={textarea}
     bind:value
-    onscroll={syncScroll}
+    {onscroll}
     {onpointermove}
-    onpointerleave={() => onpointerline(undefined)}
-    oninput={caret}
-    onclick={caret}
-    onkeyup={caret}
-    onselect={caret}
-    onfocus={caret}
-    onblur={() => oncaretline(undefined)}></textarea>
+    {onpointerleave}
+    {onkeydown}
+    {oninput}
+    onclick={() => caret()}
+    onkeyup={() => caret()}
+    onselect={() => caret()}
+    onfocus={() => caret()}
+    onblur={() => oncaretline(undefined, false)}></textarea>
 </div>
 
 <style>

@@ -101,7 +101,7 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
   page
 }) => {
   await page.goto('/');
-  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
   await fillForm(page);
   const cue = (await page.locator('#cue').textContent()) ?? '';
 
@@ -142,7 +142,7 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
       'trackList'
     ].sort()
   );
-  await expect(page.getByTestId('cues-counter')).toHaveText('43 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 43 cues made');
   await expect(restoreButton(page)).toBeEnabled();
 
   // copied again: on the clipboard again, not posted again
@@ -188,7 +188,7 @@ test('when the clipboard refuses, Copy says so and saves nothing', async ({ page
   expect(posts).toHaveLength(0);
   // no last cue was kept, and the counter did not move
   await expect(restoreButton(page)).toBeDisabled();
-  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
 });
 
 test('at 800x900 (two narrow columns) the copy failure stays on one line inside the header', async ({ page }) => {

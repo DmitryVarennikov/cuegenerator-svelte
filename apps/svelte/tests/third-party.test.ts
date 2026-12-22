@@ -10,7 +10,7 @@ test('no request leaves the preview server: analytics, Firebase and reCAPTCHA ar
   page.on('requestfailed', request => blocked.push(new URL(request.url()).host));
 
   await page.goto('/');
-  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+  await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
   await page.goto('/help');
   await expect(page.getByRole('list')).toBeVisible();
 

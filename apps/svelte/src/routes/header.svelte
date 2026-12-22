@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { apiCueCounterStore } from '../stores';
   import { apiService } from '../services';
-  import { counterChars, cueCountParts, type CounterChar } from '../counter';
+  import { counterChars, cueCountParts, formatCueCount, type CounterChar } from '../counter';
 
   // A Google Form: anyone can leave feedback in plain English, without a GitHub account,
   // and it adds nothing to the API or Firestore.
@@ -44,15 +44,18 @@
     </svg>
   </a>
   {#if shown}
-    <!-- the sentence is the text (one plain sentence for a screen reader, not a live region); the digit it rolls from
-         is drawn by CSS only (no text), so nothing but the new count is ever read -->
+    <!-- a screen reader gets the sentence whole, as one run of text (not a live region); the rolling number, one box
+         per character, and the digit it rolls from (drawn by CSS) are hidden from it, so it never reads them apart -->
     <p class="counter" data-testid="cues-counter">
-      <span class="number">
-        {#key shown}{#each shown.chars as { char, from }, i (i)}<span class="digit">
-              <span class={['reel', { roll: from !== undefined }]} data-from={from}>{char}</span>
-            </span>{/each}{/key}
+      <span class="visually-hidden">{formatCueCount(shown.count)}</span>
+      <span aria-hidden="true">
+        <span class="number">
+          {#key shown}{#each shown.chars as { char, from }, i (i)}<span class="digit">
+                <span class={['reel', { roll: from !== undefined }]} data-from={from}>{char}</span>
+              </span>{/each}{/key}
+        </span>
+        {shown.words}
       </span>
-      {shown.words}
     </p>
   {/if}
   <a class="feedback" href={feedbackFormUrl} target="_blank" rel="noopener noreferrer">Feedback</a>

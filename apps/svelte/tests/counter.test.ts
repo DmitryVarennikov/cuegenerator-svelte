@@ -11,16 +11,26 @@ async function stubCounter(page: Page, reply: { status?: number; json?: unknown;
 test('the counter is a sentence with the thousands separator', async ({ page }) => {
   await stubCounter(page, { json: { counter: 48213 } });
   await page.goto('/');
-  await expect(counter(page)).toHaveText('48,213 cues made');
+  await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 48,213 cues made');
   // plain text, so a screen reader reads the sentence (no title or tooltip in the way)
   await expect(counter(page)).not.toHaveAttribute('title');
-  await expect(page.getByText('48,213 cues made')).toBeVisible();
+  // one run of text, the sentence whole: the drawn number, a box per digit, is hidden from assistive technology
+  const sentence = counter(page).locator('.visually-hidden');
+  await expect(sentence).toHaveText('48,213 cues made');
+  await expect(sentence.locator('*')).toHaveCount(0);
+  const drawn = counter(page).locator('[aria-hidden="true"]');
+  await expect(drawn).toHaveCount(1);
+  await expect(drawn).toHaveText('48,213 cues made');
+  await expect(drawn).toBeVisible();
+  await expect(drawn.locator('.digit')).toHaveCount(6);
+  // the a11y tree has the sentence only, once: no digit of its own, nor the digit a roll starts from
+  expect(await counter(page).ariaSnapshot()).toBe('- paragraph: 48,213 cues made');
 });
 
 test('one cue reads in the singular', async ({ page }) => {
   await stubCounter(page, { json: { counter: 1 } });
   await page.goto('/');
-  await expect(counter(page)).toHaveText('1 cue made');
+  await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 1 cue made');
 });
 
 test.describe('in a de-DE browser', () => {
@@ -29,7 +39,7 @@ test.describe('in a de-DE browser', () => {
   test("the counter takes the browser locale's thousands separator", async ({ page }) => {
     await stubCounter(page, { json: { counter: 48213 } });
     await page.goto('/');
-    await expect(counter(page)).toHaveText('48.213 cues made');
+    await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 48.213 cues made');
   });
 });
 
@@ -78,7 +88,7 @@ test('the counter is not rendered before the count has loaded', async ({ page })
   await expect(page.getByLabel('Performer:')).toBeVisible();
   await expect(counter(page)).toHaveCount(0);
   answer();
-  await expect(counter(page)).toHaveText('42 cues made');
+  await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 42 cues made');
 });
 
 test('a save whose answer has no valid count keeps the count shown', async ({ page }) => {
@@ -91,7 +101,7 @@ test('a save whose answer has no valid count keeps the count shown', async ({ pa
       : route.fulfill({ json: { counter: 42 } })
   );
   await page.goto('/');
-  await expect(counter(page)).toHaveText('42 cues made');
+  await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 42 cues made');
 
   for (let i = 0; i < answers.length; i++) {
     // a different cue each time, so each save is posted
@@ -102,7 +112,7 @@ test('a save whose answer has no valid count keeps the count shown', async ({ pa
     await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .cue' }).click()]);
     await answered;
     await page.waitForTimeout(200);
-    await expect(counter(page)).toHaveText('42 cues made');
+    await expect(counter(page)).toMatchAriaSnapshot('- paragraph: 42 cues made');
   }
   expect(posts).toBe(3);
 });
