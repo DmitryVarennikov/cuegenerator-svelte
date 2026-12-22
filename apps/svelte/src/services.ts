@@ -3,6 +3,7 @@ import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytic
 import type { ApiRequest, ApiResponse, TimingWarning } from './types';
 import { firebaseApp } from './firebase';
 import { APP_CHECK_HEADER, appCheck, createAppCheckTokenGetter } from './app-check';
+import { toCueCount } from './counter';
 
 // NOTE: exported only for the test purpose
 export class ApiService {
@@ -70,16 +71,20 @@ export class ApiService {
     this.dropToken(token);
     return send(this.fetchToken());
   }
-  async getCounter(): Promise<number> {
+  /** The count of cues made, or undefined when there is none to show: a failed call, an error answer, no count. */
+  async getCounter(): Promise<number | undefined> {
     try {
       const res = await this.authorizedFetch('/api/counter');
-      return ((await res.json()) as ApiResponse['getCounter']['body']).counter;
+      // an error answer is logged below with its status only (never the token nor the body)
+      if (!res.ok) throw new Error(`GET /api/counter answered ${res.status}`);
+      return toCueCount(((await res.json()) as Partial<ApiResponse['getCounter']['body']> | null)?.counter);
     } catch (e) {
       // eslint-disable-next-line no-console -- a failed counter call, the error only (no token, no request body); expires 2027-06-30; approved-by: DmitryVarennikov
       console.error(e);
-      return 0;
+      return undefined;
     }
   }
+  /** Posts a saved cue; gives the API's new counter, or undefined when the call failed or the answer has no number. */
   async postCounter(body: ApiRequest['postCounter']['payload']): Promise<number | undefined> {
     try {
       const res = await this.authorizedFetch('/api/counter', {
@@ -87,7 +92,10 @@ export class ApiService {
         method: 'POST',
         body: JSON.stringify(body)
       });
-      return ((await res.json()) as ApiResponse['postCounter']['body']).counter;
+      // A number means the API accepted the cue (createCounterPoster in save.ts records it as posted); anything else
+      // gives undefined. Whether the number can be shown is the counter store's call (apiCueCounterStore).
+      const counter = ((await res.json()) as Partial<ApiResponse['postCounter']['body']> | null)?.counter;
+      return typeof counter === 'number' ? counter : undefined;
     } catch (e) {
       // eslint-disable-next-line no-console -- a failed counter call, the error only (no token, no request body); expires 2027-06-30; approved-by: DmitryVarennikov
       console.error(e);

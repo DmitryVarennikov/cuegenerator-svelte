@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import type { FirebaseApp } from 'firebase/app';
 import { initializeAnalytics, logEvent, type Analytics } from 'firebase/analytics';
 import { getToken, type AppCheck } from 'firebase/app-check';
@@ -50,8 +50,9 @@ const payload = {
 };
 
 describe('ApiService', () => {
+  let consoleError: MockInstance;
   beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -155,6 +156,50 @@ describe('ApiService', () => {
     expect(calls).toEqual(['GET /api', 'POST /api/counter token-1', 'GET /api/counter token-1']);
   });
 
+  it('gives no count, never 0, when the answer has none: a 0, a non-number, null or an empty body', async () => {
+    stubApi([ok({ counter: 0 }), ok({ counter: '42' }), ok(null), ok({})]);
+    const api = new ApiService();
+
+    for (let i = 0; i < 4; i++) expect(await api.getCounter()).toBeUndefined();
+  });
+
+  it('logs an error answer to GET with its status only, and gives no count', async () => {
+    stubApi([{ status: 403, body: { error: 'forbidden' } }]);
+
+    expect(await new ApiService().getCounter()).toBeUndefined();
+    expect(consoleError).toHaveBeenCalledOnce();
+    const [logged] = consoleError.mock.calls[0];
+    expect(logged).toBeInstanceOf(Error);
+    expect((logged as Error).message).toBe('GET /api/counter answered 403');
+  });
+
+  it("gives the POST answer's number as is, so the save counts as posted exactly as before", async () => {
+    stubApi([ok({ counter: 43 }), ok({ counter: 0 }), ok({ counter: -1 }), ok({ counter: 1.5 })]);
+    const api = new ApiService();
+
+    for (const expected of [43, 0, -1, 1.5]) expect(await api.postCounter(payload)).toBe(expected);
+  });
+
+  it('a POST answer without a number gives undefined: a string, null, no counter, no body', async () => {
+    stubApi([ok({ counter: '48213' }), ok({ counter: null }), ok({}), ok(null)]);
+    const api = new ApiService();
+
+    for (let i = 0; i < 4; i++) expect(await api.postCounter(payload)).toBeUndefined();
+  });
+
+  it('gives no count when the answer is not JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/api')
+          ? new Response(JSON.stringify({ token: 'token-1' }))
+          : new Response('<html>Bad Gateway</html>', { status: 502 })
+      )
+    );
+
+    expect(await new ApiService().getCounter()).toBeUndefined();
+  });
+
   it('with an empty base (the default), calls the API on the same origin with relative URLs', async () => {
     stubApi([ok({ counter: 42 }), ok({ counter: 43 })]);
     const api = new ApiService('');
@@ -204,7 +249,7 @@ describe('ApiService', () => {
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const api = new ApiService();
 
-    expect(await api.getCounter()).toBe(0);
+    expect(await api.getCounter()).toBeUndefined();
     expect(await api.getCounter()).toBe(42);
     expect(calls).toEqual(['GET /api', 'GET /api/counter token-1']);
   });

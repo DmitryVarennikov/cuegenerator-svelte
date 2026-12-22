@@ -97,7 +97,7 @@ async function save(page: Page) {
     page.waitForEvent('download'),
     page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
   ]);
-  await expect(page.getByTitle('cues-counter')).toHaveText('43');
+  await expect(page.getByTestId('cues-counter')).toHaveText('43 cues made');
 }
 
 test('the save carries the App Check token once App Check has answered', async ({ page }) => {
@@ -105,7 +105,7 @@ test('the save carries the App Check token once App Check has answered', async (
   const exchanges = await fakeAppCheck(page);
 
   await page.goto('/');
-  await expect(page.getByTitle('cues-counter')).toHaveText('42');
+  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
   // The page-load counter read waits 500 ms at most for the first token (reCAPTCHA script, IndexedDB, exchange): on a
   // slow machine it goes without the header, so only check that it went out, and save once the SDK holds the token.
   await expect.poll(() => exchanges.length).toBe(1);
@@ -131,7 +131,7 @@ test('the API calls go out without the App Check token when reCAPTCHA is blocked
   });
 
   await page.goto('/');
-  await expect(page.getByTitle('cues-counter')).toHaveText('42');
+  await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
   await save(page);
 
   // App Check is on in this build: it tried to load reCAPTCHA, which the fixture blocked

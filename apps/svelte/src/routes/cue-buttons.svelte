@@ -8,6 +8,7 @@
   import { buildCounterPayload, createCounterPoster, isSameCue } from '../save';
 
   const postCounterOnce = createCounterPoster();
+  const revokeObjectUrlAfterMs = 40_000;
 </script>
 
 <script lang="ts">
@@ -19,12 +20,17 @@
   const prevCueState = $derived($cueHistoryStore);
 
   const saveCueAsFile = (cue: string, fileName: string) => {
-    const blob = new Blob([cue], { type: 'octet/stream' });
+    // the cue text as UTF-8 bytes. A generic binary type: with text/plain, some browsers (Safari, Firefox on Windows)
+    // would add .txt to the file name when the system does not map .cue to that type
+    const blob = new Blob([cue], { type: 'application/octet-stream' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = makeCueFileName(fileName);
     a.click();
+    // free the Blob once the download has surely started: Safari reads the URL asynchronously, later still behind its
+    // "Download?" prompt (40 s, as FileSaver.js)
+    setTimeout(() => window.URL.revokeObjectURL(url), revokeObjectUrlAfterMs);
   };
 
   const onSaveCueToFileClick = async () => {
@@ -38,7 +44,8 @@
       const counter = await postCounterOnce(state.output.cue, () =>
         apiService.postCounter(buildCounterPayload(state, { clientId: getClientId(), appVersion }))
       );
-      if (counter) apiCueCounterStore.set(counter);
+      // the store shows it only when it is a count
+      apiCueCounterStore.set(counter);
     }
   };
   const onLoadPrevCueClick = () => {

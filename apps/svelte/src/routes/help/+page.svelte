@@ -17,6 +17,7 @@
   <h2 id="adobe_audition">Adobe Audition</h2>
   <img src="images/help/adobe_audition_1.png" width="898" height="561" alt="Set Markers" title="Set Markers" />
   <img
+    loading="lazy"
     src="images/help/adobe_audition_2.png"
     width="898"
     height="561"
@@ -24,6 +25,7 @@
     title="Run Abby Screenshot Reader"
   />
   <img
+    loading="lazy"
     src="images/help/adobe_audition_3.png"
     width="898"
     height="561"
@@ -31,20 +33,29 @@
     title="Press Alt+Enter or that button"
   />
   <img
+    loading="lazy"
     src="images/help/adobe_audition_4.png"
     width="898"
     height="561"
     alt="Select the Markers area"
     title="Select the Markers area"
   />
-  <img src="images/help/adobe_audition_5.png" width="898" height="561" alt="Paste" title="Paste" />
+  <img loading="lazy" src="images/help/adobe_audition_5.png" width="898" height="561" alt="Paste" title="Paste" />
 
   <div class="delimiter"></div>
 
   <h2 id="audacity">Audacity</h2>
-  <img src="images/help/audacity_1.jpg" width="900" height="600" alt="Set labels" title="Set labels" />
-  <img src="images/help/audacity_2.jpg" width="900" height="600" alt="Export labels" title="Export labels" />
+  <img loading="lazy" src="images/help/audacity_1.jpg" width="900" height="600" alt="Set labels" title="Set labels" />
   <img
+    loading="lazy"
+    src="images/help/audacity_2.jpg"
+    width="900"
+    height="600"
+    alt="Export labels"
+    title="Export labels"
+  />
+  <img
+    loading="lazy"
     src="images/help/audacity_3.jpg"
     width="900"
     height="600"
@@ -55,8 +66,16 @@
   <div class="delimiter"></div>
 
   <h2 id="sony_sound_forge">Sony Sound Forge</h2>
-  <img src="images/help/1.jpg" width="900" height="600" alt="View Regions List" title="View Regions List" />
   <img
+    loading="lazy"
+    src="images/help/1.jpg"
+    width="900"
+    height="600"
+    alt="View Regions List"
+    title="View Regions List"
+  />
+  <img
+    loading="lazy"
     src="images/help/2.jpg"
     width="900"
     height="600"
@@ -64,6 +83,7 @@
     title="Right click anywhere within Regions List"
   />
   <img
+    loading="lazy"
     src="images/help/3.jpg"
     width="900"
     height="600"
@@ -75,6 +95,7 @@
 
   <h2 id="nero_burning_rom">Nero Burning ROM</h2>
   <img
+    loading="lazy"
     src="images/help/nero_1.jpg"
     width="754"
     height="587"
@@ -100,6 +121,10 @@
   .table_of_contents li a {
     color: var(--tertiary-color);
   }
+  /* the page is cream here: the accent ring would not show */
+  .container :global(:focus-visible) {
+    outline-color: var(--focus-ring-color-on-light);
+  }
 
   h2 {
     font-size: 22px;
@@ -109,6 +134,15 @@
   img {
     margin: 10px 0;
     border: 1px solid #000;
+    /* never wider than the page: the width and height attributes keep the space and the aspect ratio */
+    box-sizing: border-box;
+    max-width: 100%;
+    height: auto;
+  }
+  @media (max-width: 760px) {
+    .container {
+      padding: 1em;
+    }
   }
 
   .delimiter {

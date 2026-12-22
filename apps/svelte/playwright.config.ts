@@ -9,6 +9,8 @@ const config: PlaywrightTestConfig = {
     port: 4173,
     stdout: 'pipe'
   },
+  // one locale on every machine: the counter's thousands separator follows it ("48,213 cues made")
+  use: { locale: 'en-US' },
   testDir: e2eFiles.testDir,
   testMatch: e2eFiles.testMatch
 };
