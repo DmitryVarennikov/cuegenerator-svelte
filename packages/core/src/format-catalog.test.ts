@@ -136,6 +136,31 @@ describe('format catalog', () => {
     await expect(render(entry)).toMatchFileSnapshot(join(goldenDir, `${slug(entry.name)}.txt`));
   });
 
+  // not in the golden files: the track map must point at each track's own tracklist line and TRACK block
+  it.each(catalog)('maps every track of $name to its line and block', ({ trackList, timings = '' }) => {
+    const { cue, tracks } = cueGeneratorFactory().createWithDiagnostics({
+      performer: 'Global Artist',
+      title: 'Album',
+      fileName: 'album.mp3',
+      fileType: 'MP3',
+      trackList,
+      regionsList: timings,
+    });
+    const cueLines = cue.split('\n');
+    const sourceLines = trackList.split('\n');
+    const trackStarts = cueLines.flatMap((line, i) => (line.startsWith('  TRACK ') ? [i] : []));
+
+    expect(tracks.map(({ cueStartLine }) => cueStartLine)).toStrictEqual(trackStarts);
+    expect(tracks.map(({ sourceLine }) => sourceLine)).toStrictEqual(
+      sourceLines.flatMap((line, i) => (line.trim() ? [i] : []))
+    );
+    tracks.forEach(({ track, time, cueStartLine, cueEndLine }, i) => {
+      expect(cueLines[cueStartLine]).toBe(`  TRACK ${String(track).padStart(2, '0')} AUDIO`);
+      expect(cueLines[cueEndLine]).toBe(`    INDEX 01 ${time}`);
+      expect(cueEndLine + 1).toBe(trackStarts[i + 1] ?? cueLines.length - 1);
+    });
+  });
+
   // a renamed or removed entry would otherwise leave its old golden file behind, checked by nothing
   it('has one golden file per entry, and no other', () => {
     const expected = catalog.map((entry) => `${slug(entry.name)}.txt`);

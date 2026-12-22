@@ -1,12 +1,14 @@
 import { Formatter, timeEntryToString } from './formatter';
 import { Parser, ParserHelper } from './parser';
 import { lengthsToStartTimes, looksLikeTrackLengths, timingWarning } from './timing-analysis';
-import type { CueDiagnostics, CueProps, TimingsSource } from './types';
+import type { CueDiagnostics, CueProps, CueTrackSpan, TimingsSource } from './types';
 
 const defaultParser = new Parser(new ParserHelper());
 const defaultFormatter = new Formatter();
 
 const noDiagnostics: CueDiagnostics = { timingWarning: 'none', durationsConverted: false, timingsSource: 'none' };
+
+const newlines = (text: string) => text.split('\n').length - 1;
 
 export class CueGenerator {
   constructor(
@@ -21,8 +23,11 @@ export class CueGenerator {
   createWithDiagnostics({ performer, title, fileName, fileType, trackList, regionsList }: CueProps): {
     cue: string;
     diagnostics: CueDiagnostics;
+    tracks: CueTrackSpan[];
   } {
-    if (!performer && !title && !fileName && !trackList) return { cue: '', diagnostics: { ...noDiagnostics } };
+    if (!performer && !title && !fileName && !trackList) {
+      return { cue: '', diagnostics: { ...noDiagnostics }, tracks: [] };
+    }
 
     const tracks = this.parser.parseTracks(trackList);
     const timings = this.parser.parseTimings(regionsList);
@@ -42,15 +47,26 @@ export class CueGenerator {
     const formattedPerformer = this.formatter.formatPerformer(this.parser.parsePerformer(performer));
     const formattedTitle = this.formatter.formatTitle(this.parser.parseTitle(title));
     const formattedFileName = this.formatter.formatFilename(this.parser.parseFileName(fileName), fileType);
-    const formattedTracklist = this.formatter.formatTracklist(
+    const header = formattedPerformer + formattedTitle + formattedFileName;
+    const trackBlocks = this.formatter.formatTrackBlocks(
       tracks.map((row, i) => ({ track: row.track, performer: row.performer, title: row.title, time: times[i] })),
       [],
       performer
     );
 
+    // each block ends with a newline, so it starts on the line after the one before it ends:
+    // counting newlines also keeps the lines right when a value carries one (the raw global performer)
+    let nextLine = newlines(header);
+    const trackSpans = tracks.map((row, i): CueTrackSpan => {
+      const cueStartLine = nextLine;
+      nextLine += newlines(trackBlocks[i]);
+      return { track: row.track, time: times[i], sourceLine: row.line, cueStartLine, cueEndLine: nextLine - 1 };
+    });
+
     return {
-      cue: formattedPerformer + formattedTitle + formattedFileName + formattedTracklist,
+      cue: header + trackBlocks.join(''),
       diagnostics: { timingWarning: timingWarning(times), durationsConverted, timingsSource },
+      tracks: trackSpans,
     };
   }
 }

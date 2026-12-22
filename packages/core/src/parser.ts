@@ -251,14 +251,15 @@ export class Parser {
    * Same as parseTrackList, but also tells whether a line had a time at all
    * (a line without one gets "00:00:00" just like a line at 0:00)
    * and whether that time was a bracketed one at the end of the line ("Title (4:38)").
+   * `line` is the index of the line in `value.split('\n')`: blank lines are skipped but counted.
    */
   parseTracks(value: string): ParsedTrackList {
     const { helper } = this;
     const lines = value
       .split('\n')
-      .map((line) => line.trim())
-      .filter((row) => row.length)
-      .map((row) => this.parseTrackLine(row));
+      .map((row, line) => ({ row: row.trim(), line }))
+      .filter(({ row }) => row.length)
+      .map(({ row, line }) => ({ ...this.parseTrackLine(row), line }));
 
     // "01 Artist - Title": a bare number in front is the track number when zero-padded or in a numbered tracklist,
     // otherwise it belongs to the name ("50 Cent - In Da Club")
