@@ -35,9 +35,10 @@ jobs:
           target: cuegenerator-v3
           # the CLI the action runs (default: latest); firebase-tools-pin.test.mjs keeps it at package-lock.json's
           firebaseToolsVersion: 16.0.1
-      # fails the run when the live site's /api (Hosting rewrite to the API function) doesn't answer
-      - name: Smoke test the live site's API
+      # fails the run when the live site's root or its /api (Hosting rewrite to the API function) doesn't answer
+      - name: Smoke test the live site
         shell: bash
-        run: >-
-          curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5
-          https://cuegenerator.net/api/health | jq -e '.ok == true'
+        run: |
+          get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
+          "${get[@]}" -o /dev/null https://cuegenerator.net/
+          "${get[@]}" https://cuegenerator.net/api/health | jq -e '.ok == true'
