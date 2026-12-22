@@ -1,5 +1,4 @@
 <script module lang="ts">
-  import { get } from 'svelte/store';
   import { cueStore, cueHistoryStore, apiCueCounterStore } from '../stores';
   import { makeCueFileName } from '../utils';
   import { apiService, analyticService } from '../services';
@@ -14,7 +13,8 @@
     postCounter: payload => apiService.postCounter(payload),
     meta: () => ({ clientId: getClientId(), appVersion }),
     logSaved: action => (action === 'copy' ? analyticService.logCueCopied() : analyticService.logCueFileSaved()),
-    lastSaved: () => get(cueHistoryStore),
+    // `current()`, not `get()`: reading the last cue must not subscribe (nor ever write the local storage)
+    lastSaved: () => cueHistoryStore.current(),
     remember: cueState => cueHistoryStore.set(cueState),
     showCounter: counter => apiCueCounterStore.set(counter)
   });
