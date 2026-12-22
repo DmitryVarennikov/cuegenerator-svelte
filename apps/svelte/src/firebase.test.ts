@@ -49,9 +49,12 @@ describe('the site with a Firebase config', () => {
   beforeEach(async () => {
     vi.resetModules();
     vi.doMock('./config', () => ({ firebaseConfig: config }));
-    consoleSpies = (['log', 'info', 'debug', 'warn', 'error', 'trace'] as const).map(method =>
-      vi.spyOn(console, method).mockImplementation(() => undefined)
-    );
+    // every function-valued key, so a method nobody listed (`table`, `dir`, a new one) is watched too
+    const methods = Object.entries(console)
+      .filter(([key, value]) => typeof value === 'function' && key !== 'Console')
+      .map(([key]) => key);
+    expect(methods).toEqual(expect.arrayContaining(['log', 'warn', 'error', 'table', 'dir']));
+    consoleSpies = methods.map(method => vi.spyOn(console, method as 'log').mockImplementation(() => undefined));
     const { initializeApp } = await import('firebase/app');
     const { initializeAnalytics, logEvent } = await import('firebase/analytics');
     const { initializeAppCheck } = await import('firebase/app-check');
