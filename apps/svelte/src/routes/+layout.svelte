@@ -17,21 +17,22 @@
 </div>
 
 <style>
+  /* the page fills the viewport: the header, then the page's own content takes the rest (the form page lays its
+     boxes out in it, so they scroll inside and the page does not; the help page grows past it and scrolls) */
   .container {
-    margin: auto;
-    margin-top: 2em;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
     width: 100%;
     max-width: 1024px;
-    /* this is an approximate subtraction */
-    height: calc(100vh - 2em - 2em - 1em - 2em - 4em);
+    margin: 0 auto;
+    padding: 2rem 0 1.5rem;
   }
   /* one column on narrow screens: the page grows with its content, with a margin off the screen's edges */
   @media (max-width: 760px) {
     .container {
-      box-sizing: border-box;
-      height: auto;
-      margin-top: 1em;
-      padding: 0 0.75em 1em;
+      padding: 1rem 0.75rem;
     }
   }
 </style>

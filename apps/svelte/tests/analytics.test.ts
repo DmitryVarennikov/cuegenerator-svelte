@@ -73,7 +73,7 @@ const summary = (params: URLSearchParams) => ({
   ep: Object.fromEntries([...params].filter(([key]) => key.startsWith('ep.')))
 });
 
-const ourEvents = ['timing_warning_shown', 'cue_file_saved', 'prev_cue_loaded'];
+const ourEvents = ['timing_warning_shown', 'cue_file_saved', 'prev_cue_loaded', 'cue_copied'];
 
 async function makeCueWithTimingWarning(page: Page) {
   await page.getByLabel('Performer:').fill('Kreator');
@@ -95,9 +95,13 @@ test('sends GA4 the same events and params', async ({ page, context }) => {
 
   await page.goto('/');
   await makeCueWithTimingWarning(page);
-  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
-  await page.getByRole('button', { name: 'Load my prev Cue' }).click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .cue' }).click()]);
+  await page.getByRole('button', { name: 'Restore last cue' }).click();
   await expect(page.getByLabel('Title:')).toHaveValue('Outcast');
+  // Copy is the other way to save: its own event (the same cue again, so it posts nothing)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByTestId('copy-status')).toHaveText('Copied');
 
   // gtag batches the events and sends them some seconds later (on leaving the page it uses a beacon, which the
   // routes here may not see)
@@ -115,6 +119,7 @@ test('sends GA4 the same events and params', async ({ page, context }) => {
   expect(all.filter(params => ourEvents.includes(params.get('en') ?? '')).map(summary)).toEqual([
     { en: 'timing_warning_shown', ep: { 'ep.origin': 'firebase', 'ep.warning_type': 'missing' } },
     { en: 'cue_file_saved', ep: { 'ep.origin': 'firebase' } },
-    { en: 'prev_cue_loaded', ep: { 'ep.origin': 'firebase' } }
+    { en: 'prev_cue_loaded', ep: { 'ep.origin': 'firebase' } },
+    { en: 'cue_copied', ep: { 'ep.origin': 'firebase' } }
   ]);
 });

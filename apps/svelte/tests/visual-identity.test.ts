@@ -145,10 +145,13 @@ test('the font faces: swap, two weights per family at most, only the latin, lati
 test('every form control inherits the page font', async ({ page }) => {
   await page.goto('/');
   // the browsers' own control fonts (13.33px Arial, monospace) are gone: font: inherit
-  for (const selector of ['#performer', '#title', '#fileName', '#fileType', 'button']) {
+  for (const selector of ['#performer', '#title', '#fileName', '#fileType', '.btn-copy-cue', '.btn-save-cue']) {
     expect(await style(page, selector, 'font-family'), selector).toBe(await style(page, 'body', 'font-family'));
     expect(await style(page, selector, 'font-size'), selector).toBe(await style(page, 'body', 'font-size'));
   }
+  // the quiet text button keeps the family, at the labels' size
+  expect(await style(page, '.btn-load-cue', 'font-family')).toBe(await style(page, 'body', 'font-family'));
+  expect(await style(page, '.btn-load-cue', 'font-size')).toBe(await style(page, 'label[for=performer]', 'font-size'));
   // the mono fields change the family and size only
   for (const selector of ['#trackList', '#regionsList', '#cue'])
     expect(await style(page, selector, 'font-style'), selector).toBe(await style(page, 'body', 'font-style'));
@@ -160,12 +163,15 @@ test('the page is a warm near-black, the fields cream, the primary action mustar
   await page.goto('/');
   await fillForm(page);
   expect(await pageBackground(page)).toBe('rgb(28, 26, 23)');
-  for (const selector of ['#performer', '#trackList', '#cue'])
+  for (const selector of ['#performer', '#trackList'])
     expect(await style(page, selector, 'background-color'), selector).toBe('rgb(255, 249, 230)');
+  // the cue is output: a step below the fields' cream
+  expect(await style(page, '#cue', 'background-color')).toBe('rgb(239, 229, 202)');
   // retried: the colour eases in from the disabled state
   await expect(page.locator('.btn-save-cue')).toHaveCSS('background-color', 'rgb(244, 207, 93)');
-  // the secondary action is quiet: no mustard
-  expect(await style(page, '.btn-load-cue', 'background-color')).toBe('rgba(0, 0, 0, 0)');
+  // the secondary actions are quiet: no mustard
+  for (const selector of ['.btn-copy-cue', '.btn-load-cue'])
+    expect(await style(page, selector, 'background-color'), selector).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('text has at least 4.5:1 on its background, the fields 3:1 to the page', async ({ page }) => {
@@ -173,11 +179,12 @@ test('text has at least 4.5:1 on its background, the fields 3:1 to the page', as
   await fillForm(page, { timings: '' });
   await expect(page.getByTestId('timing-warning')).toBeVisible();
   // a saved cue enables the secondary button, so its enabled text is measured
-  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
-  await expect(page.getByRole('button', { name: 'Load my prev Cue' })).toBeEnabled();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .cue' }).click()]);
+  await expect(page.getByRole('button', { name: 'Restore last cue' })).toBeEnabled();
   // measured once the colours have eased from the disabled state
   await expect(page.locator('.btn-save-cue')).toHaveCSS('background-color', 'rgb(244, 207, 93)');
-  await expect(page.locator('.btn-load-cue')).toHaveCSS('color', 'rgb(244, 237, 219)');
+  await expect(page.locator('.btn-copy-cue')).toHaveCSS('color', 'rgb(244, 237, 219)');
+  await expect(page.locator('.btn-load-cue')).toHaveCSS('color', 'rgb(189, 180, 160)');
   const bg = await pageBackground(page);
 
   const pairs: [string, string, string][] = [
@@ -192,7 +199,8 @@ test('text has at least 4.5:1 on its background, the fields 3:1 to the page', as
       await style(page, '.btn-save-cue', 'color'),
       await style(page, '.btn-save-cue', 'background-color')
     ],
-    ['secondary button', await style(page, '.btn-load-cue', 'color'), bg],
+    ['secondary button', await style(page, '.btn-copy-cue', 'color'), bg],
+    ['text button', await style(page, '.btn-load-cue', 'color'), bg],
     [
       'warning',
       await style(page, '[data-testid=timing-warning]', 'color'),
@@ -224,7 +232,7 @@ test('the help page keeps 4.5:1 text on its cream surface', async ({ page }) => 
 
 test('borders are hairlines at low opacity, never solid black', async ({ page }) => {
   await page.goto('/');
-  for (const selector of ['#performer', '#trackList', '#cue', '.btn-load-cue']) {
+  for (const selector of ['#performer', '#trackList', '#cue', '.btn-copy-cue', '.btn-load-cue']) {
     const [, , , alpha] = parse(await style(page, selector, 'border-top-color'));
     expect(alpha, selector).toBeLessThan(0.5);
     expect(await style(page, selector, 'border-top-width'), selector).toBe('1px');
@@ -274,9 +282,10 @@ test('the actions are <button type=button> elements with designed hover, active 
 }) => {
   await page.goto('/');
   await expect(page.locator('input[type=button]')).toHaveCount(0);
-  const save = page.getByRole('button', { name: 'Save Cue to file' });
-  const load = page.getByRole('button', { name: 'Load my prev Cue' });
-  for (const button of [save, load]) {
+  const save = page.getByRole('button', { name: 'Download .cue' });
+  const load = page.getByRole('button', { name: 'Restore last cue' });
+  const copy = page.getByRole('button', { name: 'Copy' });
+  for (const button of [save, copy, load]) {
     expect(await button.evaluate(el => el.tagName)).toBe('BUTTON');
     await expect(button).toHaveAttribute('type', 'button');
   }
@@ -303,10 +312,10 @@ test('the actions are <button type=button> elements with designed hover, active 
 test('the buttons show the focus ring on keyboard focus', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Performer:').fill('Kreator');
-  await page.getByRole('button', { name: 'Save Cue to file' }).focus();
+  await page.getByRole('button', { name: 'Download .cue' }).focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  const save = page.getByRole('button', { name: 'Save Cue to file' });
+  const save = page.getByRole('button', { name: 'Download .cue' });
   await expect(save).toBeFocused();
   await expect(save).toHaveCSS('outline-style', 'solid');
   await expect(save).toHaveCSS('outline-color', 'rgb(244, 207, 93)');
@@ -331,7 +340,7 @@ test('state changes ease with the custom curve, on colour and transform only', a
 test('no motion under prefers-reduced-motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  for (const selector of ['.btn-save-cue', '.btn-load-cue', 'a.feedback']) {
+  for (const selector of ['.btn-save-cue', '.btn-copy-cue', '.btn-load-cue', 'a.feedback']) {
     for (const duration of (await style(page, selector, 'transition-duration')).split(', '))
       expect(duration, selector).toBe('0s');
   }
