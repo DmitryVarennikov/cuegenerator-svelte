@@ -12,7 +12,7 @@ test('no request leaves the preview server: analytics, Firebase and reCAPTCHA ar
   await page.goto('/');
   await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
   await page.goto('/help');
-  await expect(page.getByRole('list')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Audio editors' })).toBeVisible();
 
   const origin = new URL(page.url()).origin;
   expect(finished.filter(url => new URL(url).origin !== origin)).toEqual([]);
