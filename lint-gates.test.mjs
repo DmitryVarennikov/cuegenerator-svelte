@@ -14,7 +14,8 @@ const eslintNoDirectives = new ESLint({ cwd: import.meta.dirname, allowInlineCon
 const directiveGuards = new Set([
   'local/dated-exception',
   '@eslint-community/eslint-comments/no-unlimited-disable',
-  '@eslint-community/eslint-comments/require-description'
+  '@eslint-community/eslint-comments/require-description',
+  '@eslint-community/eslint-comments/no-use'
 ]);
 const exception = 'r; expires 2099-01-01; approved-by: someone';
 const e2e = `apps/svelte/${e2eFiles.testDir}`;
@@ -59,6 +60,24 @@ const probes = [
     "/* eslint-disable */\nconsole.log('x');\n",
     '@eslint-community/eslint-comments/no-unlimited-disable'
   ],
+  // an inline config comment switches the rule off for the whole file
+  [
+    'apps/svelte/src/probe.ts',
+    '/* eslint no-console: "off" -- r */\nconsole.log(x);\n',
+    '@eslint-community/eslint-comments/no-use'
+  ],
+  [
+    'apps/svelte/src/probe.ts',
+    "/* eslint no-console: 0 -- r */\nconsole.log('x');\n",
+    '@eslint-community/eslint-comments/no-use'
+  ],
+  [
+    'apps/svelte/src/routes/probe.svelte',
+    '<script lang="ts">\n  /* eslint no-console: "off" -- r */\n  console.log(1);\n</script>\n',
+    '@eslint-community/eslint-comments/no-use'
+  ],
+  // eslint-plugin-svelte applies no inline config from markup comments: the call still fails
+  ['apps/svelte/src/routes/probe.svelte', '<!-- eslint no-console: off -->\n<p>{console.log(1)}</p>\n', 'no-console'],
   [
     'apps/svelte/src/routes/probe.svelte',
     '<!-- eslint-disable -->\n<p>{console.log(1)}</p>\n',
@@ -155,7 +174,17 @@ test('switching off the guard itself does not hide a bad exception', async () =>
   );
 });
 
-// the backstop of the probe above, on the app as it is
+test('switching off the inline-config guard does not let an inline config through', async () => {
+  const code =
+    '/* eslint-disable-next-line @eslint-community/eslint-comments/no-use -- x */\n/* eslint no-console: "off" -- r */\nconsole.log(1);\n';
+  const [result] = await eslintNoDirectives.lintText(code, { filePath: 'apps/svelte/src/probe.ts' });
+  assert.ok(
+    result.messages.some(m => m.ruleId === '@eslint-community/eslint-comments/no-use'),
+    JSON.stringify(result.messages)
+  );
+});
+
+// the backstop of the probes above, on the app as it is
 test('every directive comment in the app passes its guards, with no directive able to silence them', async () => {
   const results = await eslintNoDirectives.lintFiles(['apps/svelte']);
   assert.ok(results.length > 20, `only ${results.length} files linted`);

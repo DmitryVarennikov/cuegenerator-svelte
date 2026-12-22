@@ -93,6 +93,12 @@ export default defineConfig([
       // no directive may switch off every rule at once (`/* eslint-disable */`), and each one says why
       '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
       '@eslint-community/eslint-comments/require-description': 'error',
+      // only the disable/enable directives: an inline config comment (`/* eslint no-console: "off" -- why */`) would
+      // switch a guarded rule off for the whole file with no exception to check
+      '@eslint-community/eslint-comments/no-use': [
+        'error',
+        { allow: ['eslint-disable-next-line', 'eslint-disable-line', 'eslint-disable', 'eslint-enable'] }
+      ],
       'no-restricted-imports': ['error', { paths: appImportBans }]
     }
   },
