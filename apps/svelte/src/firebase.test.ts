@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { initializeApp } from 'firebase/app';
 import { createFirebaseApp } from './firebase';
@@ -87,7 +88,12 @@ describe('the site with a Firebase config', () => {
     await import('./routes/+layout');
     await import('./services');
 
-    const logged = JSON.stringify(consoleSpies.map(spy => spy.mock.calls));
+    // each argument as the console would show it: inspect() gives an Error's message and stack (JSON.stringify gives
+    // `{}`), reaches nested values at any depth and survives circular ones
+    const logged = consoleSpies
+      .flatMap(spy => spy.mock.calls.flat())
+      .map(arg => (typeof arg === 'string' ? arg : inspect(arg, { depth: Infinity, showHidden: true })))
+      .join('\n');
     for (const value of Object.values(config)) expect(logged).not.toContain(value);
   });
 
