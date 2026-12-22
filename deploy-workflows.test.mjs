@@ -10,8 +10,10 @@
 //   code but that CLI's. No line of the job (run scripts, env, inputs; the workflow's header too, whose env and
 //   defaults it inherits) names an npm, npx, node, yarn, pnpm, bun, corepack or Playwright command but a bare
 //   `npm ci --ignore-scripts` and `npx --no firebase` (and setup-node's `cache: npm`), nor `node_modules` (its .bin
-//   tools), and no step uses a local action or workflow (`uses: ./...`): no install script, no test, no build. Those
-//   run in a job without id-token.
+//   tools), no step uses a local action or workflow (`uses: ./...`) or actions/github-script, and no line starts
+//   repo code without a named tool (`repoCode` below: a relative path, a command given as a path, a shell or
+//   interpreter with an argument, make). What it can't see is a command hidden from a text check (a YAML escape, an
+//   expression that builds it): review. Install scripts, tests and builds run in a job without id-token.
 // - No workflow reads a stored secret (`secrets` in a `${{ }}` expression, `secrets: inherit`) or passes a key to
 //   google-github-actions/auth (`credentials_json`): deploys authenticate through Workload Identity Federation, with
 //   no service account key.
@@ -84,14 +86,28 @@ const setupNodeCache = /^\s*cache:\s*(['"]?)npm\1\s*$/;
 const grantsOidc = text => /id-token|write-all/i.test(code(text));
 const uses = /(?:^|[\s{,])['"]?uses['"]?\s*:\s*['"]?([^\s'"#,}]+)/gm;
 
+// Repo code started without a named tool. A relative path anywhere (`./build.sh`, `bash ../x`); a command given as a
+// path (`scripts/build.sh`, `$GITHUB_WORKSPACE/x`): the line's first word, the `run:` value's, or one after a shell
+// separator or `then`, `do`, `exec`, `env` and the like (a path as an argument, as in `test ! -e apps/svelte/public`,
+// is fine); a shell or interpreter with any argument (`bash x.sh`, `bash -c '...'`, `. x`; a bare `shell: bash` is
+// fine); make; actions/github-script, whose script can require() any file.
+const repoCode = [
+  /(?:^|[\s;&|(`'"=:<>{,])\.{1,2}\//,
+  /(?:^\s*(?:-\s+)?|\brun['"]?\s*:\s*(?:[|>][-+]?\d*\s*)?|[;&|(`]\s*|(?<![\w.@/-])(?:then|do|else|exec|env|xargs|nohup|sudo|command|time|!)\s+)['"]?[^\s:'"]*\//m,
+  /(?<![\w.@/-])(?:sh|bash|zsh|dash|ksh|fish|source|python3?|perl|ruby|deno)[ \t]+[^\s#]/,
+  /(?:^|[\s;&|(`])\.[ \t]+[^\s#]/,
+  /(?<![\w.@/-])make(?![\w.@/-])/
+];
+
 /** What a line of an OIDC job, or of the header when a job is one, runs against the rules above; empty when nothing. */
 function oidcLineProblems(where, line) {
   if (setupNodeCache.test(line)) return [];
   const commands = [...line.matchAll(anyTool)].map(m => line.slice(m.index));
-  const local = [...line.matchAll(uses)].some(m => /^\.{1,2}\//.test(m[1]));
+  const action = [...line.matchAll(uses)].some(m => /^(?:\.{1,2}\/|actions\/github-script(?![\w.-]))/i.test(m[1]));
   return commands.some(command => !allowedInOidcJob.some(allowed => allowed.test(command))) ||
     /node_modules/.test(line) ||
-    local
+    action ||
+    repoCode.some(pattern => pattern.test(line))
     ? [`${where} has \`${line.trim()}\``]
     : [];
 }
@@ -308,8 +324,8 @@ test('install scripts, tests, a build or local code in a job that can mint OIDC 
     '      - run: echo built\n          && npm run build\n'
   ]) {
     const problems = workflowProblems(workflow(job(step + good)));
-    assert.equal(problems.length, 1, `${step}: ${problems}`);
-    assert.match(problems[0], /^deploy can mint OIDC tokens but has /, step);
+    assert.ok(problems.length > 0, step);
+    for (const problem of problems) assert.match(problem, /^deploy can mint OIDC tokens but has /, step);
   }
   // a reusable workflow of the repo, called by an OIDC job
   assert.deepEqual(
@@ -318,6 +334,41 @@ test('install scripts, tests, a build or local code in a job that can mint OIDC 
     ),
     ['deploy can mint OIDC tokens but has `uses: ./.github/workflows/deploy.yml`']
   );
+});
+
+test('repo code started without a named tool in a job that can mint OIDC tokens fails', () => {
+  for (const command of [
+    './scripts/build-and-test.sh',
+    '../build.sh',
+    'scripts/build.sh --all',
+    '"$GITHUB_WORKSPACE/scripts/build.sh"',
+    'true && scripts/test.sh',
+    'exec scripts/test.sh',
+    'bash scripts/e2e.sh',
+    'sh -c "make test"',
+    'bash < build.sh',
+    'source scripts/env.sh',
+    '. scripts/env.sh',
+    'python3 build.py',
+    'make',
+    'make test'
+  ]) {
+    assert.deepEqual(
+      workflowProblems(workflow(job(good + run(command)))),
+      [`deploy can mint OIDC tokens but has \`- run: ${command}\``],
+      command
+    );
+  }
+  const script =
+    '      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1\n' +
+    '        with:\n          script: return 1\n';
+  assert.deepEqual(workflowProblems(workflow(job(script + good))), [
+    'deploy can mint OIDC tokens but has `- uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1`'
+  ]);
+  // a path as an argument, a bare shell, a URL: not repo code
+  const fine =
+    run('test ! -e apps/svelte/public') + '      - shell: bash\n        run: curl -fsS https://x.web.app/api\n';
+  assert.deepEqual(workflowProblems(workflow(job(good + fine))), []);
 });
 
 test('id-token in any form, the job’s or the workflow’s, makes a job an OIDC job', () => {
