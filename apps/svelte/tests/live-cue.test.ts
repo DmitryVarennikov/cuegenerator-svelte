@@ -484,6 +484,78 @@ test('a selection made with Shift+arrows lights the track of the caret’s line,
   await expect(linkedBlocks(page)).toHaveCount(1);
 });
 
+test('a click or a drag moves the lit track with the caret in a browser that sends no selectionchange', async ({
+  page
+}) => {
+  // such a browser: no listener ever gets selectionchange (stopped before the document, at the window)
+  await page.addInitScript(() =>
+    window.addEventListener('selectionchange', event => event.stopImmediatePropagation(), true)
+  );
+  await page.goto('/');
+  await fillForm(page);
+  const textarea = page.getByLabel('Tracklist:');
+  // the caret on line 1 as the field takes focus (a later move of it sends nothing)
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await textarea.focus();
+  await expect(block(page, 0)).toHaveClass(/linked/);
+
+  // a click on line 6, then the pointer leaves the field: the caret's track is lit, not the one lit before
+  await hoverSourceLine(page, 5);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  await expect(block(page, 5)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 5)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+
+  // a drag from line 2 down to line 4: the caret, at the drag's end, is on line 4
+  await hoverSourceLine(page, 1);
+  await page.mouse.down();
+  await hoverSourceLine(page, 3);
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBeGreaterThan(0);
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('an edit that puts another track at the lit track’s index scrolls the cue to that track’s block', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  // the caret on track 41: its block is lit and scrolled into view
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf('41. ');
+    ta.setSelectionRange(at, at);
+  });
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  // the user scrolls the cue back to its top: the block is out of view
+  await expect.poll(() => cueBox(page).evaluate(el => ((el.scrollTop = 0), el.scrollTop))).toBe(0);
+  await expect(block(page, 40)).not.toBeInViewport();
+
+  // one edit cuts the first track's line and leaves the caret on track 42's line, now the 41st track: the same index
+  // as before, another track
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    ta.value = ta.value.slice(ta.value.indexOf('\n') + 1);
+    const at = ta.value.indexOf('42. ');
+    ta.setSelectionRange(at, at);
+    ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteByCut' }));
+  });
+  await expect(block(page, 40)).toContainText('TITLE "Track 42"');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('typing hands the light to the caret, from a line or a block the pointer was left on', async ({ page }) => {
   await page.goto('/');
   await fillForm(page);

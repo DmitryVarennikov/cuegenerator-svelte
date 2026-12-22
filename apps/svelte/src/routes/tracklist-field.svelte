@@ -122,10 +122,12 @@
     onpointerline(undefined);
     ontype?.();
   };
+  // for a browser that fires no selectionchange for a text field: a key, a click or a drag has moved the caret by the
+  // next frame
+  const followNextFrame = () => requestAnimationFrame(follow);
   const onkeydown = () => {
     handOver();
-    // for a browser that fires no selectionchange for a text field: the key has moved the caret by the next frame
-    requestAnimationFrame(follow);
+    followNextFrame();
   };
   const oninput = (event: Event) => {
     handOver();
@@ -172,6 +174,8 @@
     {onpointermove}
     {onpointerleave}
     {onkeydown}
+    onpointerup={followNextFrame}
+    onselect={followNextFrame}
     {oninput}
     onfocus={() => caret()}
     onblur={() => {

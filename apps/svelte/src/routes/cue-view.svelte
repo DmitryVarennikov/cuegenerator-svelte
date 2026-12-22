@@ -87,14 +87,17 @@
 
   // lit from the tracklist: bring the block into view, by the shortest scroll of the cue's own box (never the page).
   // Only when the track lit changed in the same update as a new request: what is lit changing for any other reason (a
-  // hover here ending, a paste) leaves the box where the user put it
+  // hover here ending, a paste) leaves the box where the user put it. `active` is an index: after an edit (new
+  // `tracks`) the same index can be another track, so new tracks count as a change too
   let settled: number | undefined;
+  let settledTracks: readonly CueTrackSpan[] | undefined;
   let handled = 0;
   $effect(() => {
     const now = active;
-    if (reveal !== handled && now !== settled) untrack(() => revealBlock(now));
+    if (reveal !== handled && (now !== settled || tracks !== settledTracks)) untrack(() => revealBlock(now));
     handled = reveal;
     settled = now;
+    settledTracks = tracks;
   });
   function revealBlock(track: number | undefined) {
     if (track === undefined || !element) return;
