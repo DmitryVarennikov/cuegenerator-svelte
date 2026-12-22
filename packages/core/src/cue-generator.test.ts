@@ -143,6 +143,7 @@ describe('CueGenerator.createWithDiagnostics', () => {
     expect(actual).toStrictEqual({
       cue: '',
       diagnostics: { timingWarning: 'none', durationsConverted: false, timingsSource: 'none' },
+      tracks: [],
     });
   });
 
@@ -281,5 +282,122 @@ describe('CueGenerator.createWithDiagnostics', () => {
       const { diagnostics } = generator.createWithDiagnostics(props(trackList, regionsList));
       expect(diagnostics).toStrictEqual({ timingWarning, durationsConverted: false, timingsSource });
     });
+  });
+});
+
+describe('CueGenerator.createWithDiagnostics tracks', () => {
+  const generator = cueGeneratorFactory();
+  const make = (trackList: string, regionsList = '', performer = 'Global') =>
+    generator.createWithDiagnostics({
+      performer,
+      title: 'Album',
+      fileName: 'album.mp3',
+      fileType: 'MP3',
+      trackList,
+      regionsList,
+    });
+  // the lines of each track's block, and its tracklist line, as the map gives them
+  const blocks = (trackList: string, regionsList = '', performer = 'Global') => {
+    const { cue, tracks } = make(trackList, regionsList, performer);
+    const cueLines = cue.split('\n');
+    const sourceLines = trackList.split('\n');
+    return tracks.map(({ sourceLine, cueStartLine, cueEndLine }) => ({
+      source: sourceLines[sourceLine],
+      block: cueLines.slice(cueStartLine, cueEndLine + 1),
+    }));
+  };
+
+  it('is empty when the track list is empty', () => {
+    expect(make('').tracks).toStrictEqual([]);
+    expect(make('', '00:00:00\n03:00:00').tracks).toStrictEqual([]);
+    expect(make(' \n\n').tracks).toStrictEqual([]);
+  });
+
+  it('maps each track to its tracklist line, blank lines counted, and its TRACK block', () => {
+    const trackList = '\n0:00 A - One\n\n   \n3:00 B - Two\r\n\n7:15 Three\n';
+    expect(make(trackList).tracks).toStrictEqual([
+      { track: 1, time: '00:00:00', sourceLine: 1, cueStartLine: 3, cueEndLine: 6 },
+      { track: 2, time: '03:00:00', sourceLine: 4, cueStartLine: 7, cueEndLine: 10 },
+      { track: 3, time: '07:15:00', sourceLine: 6, cueStartLine: 11, cueEndLine: 14 },
+    ]);
+    expect(blocks(trackList)).toStrictEqual([
+      {
+        source: '0:00 A - One',
+        block: ['  TRACK 01 AUDIO', '    PERFORMER "A"', '    TITLE "One"', '    INDEX 01 00:00:00'],
+      },
+      {
+        source: '3:00 B - Two\r',
+        block: ['  TRACK 02 AUDIO', '    PERFORMER "B"', '    TITLE "Two"', '    INDEX 01 03:00:00'],
+      },
+      {
+        source: '7:15 Three',
+        block: ['  TRACK 03 AUDIO', '    PERFORMER "Global"', '    TITLE "Three"', '    INDEX 01 07:15:00'],
+      },
+    ]);
+  });
+
+  it('counts the INDEX 00 line of a first track that does not start at 0', () => {
+    expect(make('2:00 A\n5:00 B').tracks).toStrictEqual([
+      { track: 1, time: '02:00:00', sourceLine: 0, cueStartLine: 3, cueEndLine: 7 },
+      { track: 2, time: '05:00:00', sourceLine: 1, cueStartLine: 8, cueEndLine: 11 },
+    ]);
+    expect(blocks('2:00 A\n5:00 B')[0].block).toStrictEqual([
+      '  TRACK 01 AUDIO',
+      '    PERFORMER "Global"',
+      '    TITLE "A"',
+      '    INDEX 00 00:00:00',
+      '    INDEX 01 02:00:00',
+    ]);
+  });
+
+  it('gives the time the Timings box writes, not the one in the tracklist', () => {
+    const { cue, tracks } = make('0:00 A\n\n1:00 B\n2:00 C', '00:00:00\n05:00:00\n09:30:00');
+    expect(tracks.map(({ time, sourceLine }) => [time, sourceLine])).toStrictEqual([
+      ['00:00:00', 0],
+      ['05:00:00', 2],
+      ['09:30:00', 3],
+    ]);
+    expect(cue).toContain('INDEX 01 09:30:00');
+  });
+
+  it('keeps the tracklist time of a track the Timings box has no entry for', () => {
+    expect(make('A\nB\n4:00 C', '00:00:00\n05:00:00').tracks.map(({ time }) => time)).toStrictEqual([
+      '00:00:00',
+      '05:00:00',
+      '04:00:00',
+    ]);
+  });
+
+  it('gives the start times that converted track lengths become', () => {
+    const { diagnostics, tracks } = make('A 4:11\n\nB 4:03\nC 3:32');
+    expect(diagnostics.durationsConverted).toBe(true);
+    expect(tracks.map(({ time, sourceLine }) => [time, sourceLine])).toStrictEqual([
+      ['00:00:00', 0],
+      ['04:11:00', 2],
+      ['08:14:00', 3],
+    ]);
+  });
+
+  it('numbers tracks past 9 as the TRACK line does', () => {
+    const trackList = Array.from({ length: 11 }, (_, i) => `Song ${i + 1}`).join('\n\n');
+    const { tracks } = make(trackList);
+    expect(tracks[10]).toStrictEqual({ track: 11, time: '00:00:00', sourceLine: 20, cueStartLine: 43, cueEndLine: 46 });
+    expect(blocks(trackList)[10].block[0]).toBe('  TRACK 11 AUDIO');
+  });
+
+  it('stays on the right lines when the global performer carries a newline', () => {
+    // the header and every track without its own performer write it with its newline
+    const performer = 'Two\nLines';
+    expect(make('A\nB', '', performer).tracks).toStrictEqual([
+      { track: 1, time: '00:00:00', sourceLine: 0, cueStartLine: 4, cueEndLine: 8 },
+      { track: 2, time: '00:00:00', sourceLine: 1, cueStartLine: 9, cueEndLine: 13 },
+    ]);
+    expect(blocks('A\nB', '', performer)[1].block).toStrictEqual([
+      '  TRACK 02 AUDIO',
+      '    PERFORMER "Two',
+      'Lines"',
+      '    TITLE "B"',
+      '    INDEX 01 00:00:00',
+    ]);
   });
 });

@@ -14,13 +14,16 @@ export class Formatter {
   }
 
   formatTracklist(tracklist: TrackList, regionsList: Timings, globalPerformer: string) {
-    let output = '';
-    for (let i = 0; i < tracklist.length; i++) {
-      const row = tracklist[i];
+    return this.formatTrackBlocks(tracklist, regionsList, globalPerformer).join('');
+  }
+
+  /** The TRACK block of each track, in order: `formatTracklist` is these joined */
+  formatTrackBlocks(tracklist: TrackList, regionsList: Timings, globalPerformer: string): string[] {
+    return tracklist.map((row, i) => {
       const performer = row.performer || globalPerformer;
       const time = regionsList[i] ? timeEntryToString(regionsList[i]) : row.time;
 
-      output += '  TRACK ' + (row.track < 10 ? '0' + row.track : row.track) + ' AUDIO\n';
+      let output = '  TRACK ' + (row.track < 10 ? '0' + row.track : row.track) + ' AUDIO\n';
       output += '    PERFORMER "' + performer + '"\n';
       output += '    TITLE "' + row.title + '"\n';
       // when first track does not start at 00:00:00
@@ -29,9 +32,8 @@ export class Formatter {
         output += '    INDEX 00 00:00:00\n';
       }
       output += '    INDEX 01 ' + time + '\n';
-    }
-
-    return output;
+      return output;
+    });
   }
 }
 

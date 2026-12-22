@@ -658,6 +658,20 @@ describe('Parser.parseTrackList a bare leading number', () => {
 });
 
 describe('Parser.parseTracks', () => {
+  test('keeps the index of the line each track came from, blank lines counted', () => {
+    const actual = parser.parseTracks('\n0:00 Intro\n  \r\n\nSong\r\n\t\nLast\n');
+    expect(actual.map(({ track, title, line }) => [track, title, line])).toStrictEqual([
+      [1, 'Intro', 1],
+      [2, 'Song', 4],
+      [3, 'Last', 6],
+    ]);
+  });
+  test('parseTrackList leaves the line out', () => {
+    expect(parser.parseTrackList('\nSong')).toStrictEqual([
+      { track: 1, performer: '', title: 'Song', time: '00:00:00' },
+    ]);
+  });
+
   test('tells a line without a time from a line at 0:00', () => {
     const actual = parser.parseTracks('0:00 Intro\nNo Time Here\nArtist - Song 3:30');
     expect(actual.map(({ time, hasTime }) => [time, hasTime])).toStrictEqual([
