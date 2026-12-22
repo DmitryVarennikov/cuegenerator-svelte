@@ -14,6 +14,9 @@ async function gotoHelp(page: Page) {
   await page.route('**/api', route => route.fulfill({ json: { token: 'test-token' } }));
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 48213 } }));
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell. It mounts in one go, so
+  // once its last heading shows, every section, screenshot and format is there to read
+  await expect(page.getByRole('heading', { name: 'What the Timings box reads' })).toBeVisible();
 }
 
 test('the intro says what the Timings box is for, that its times override the tracklist, and links back', async ({
