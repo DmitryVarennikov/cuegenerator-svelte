@@ -8,6 +8,15 @@ import { ESLint } from 'eslint';
 import e2eFiles from './apps/svelte/e2e-files.json' with { type: 'json' };
 
 const eslint = new ESLint({ cwd: import.meta.dirname });
+// the same config with every directive comment ignored: a directive can switch off any rule, the guards of directives
+// too (`/* eslint-disable local/dated-exception */`), so the guards run here once more where nothing can silence them
+const eslintNoDirectives = new ESLint({ cwd: import.meta.dirname, allowInlineConfig: false });
+const directiveGuards = new Set([
+  'local/dated-exception',
+  '@eslint-community/eslint-comments/no-unlimited-disable',
+  '@eslint-community/eslint-comments/require-description'
+]);
+const exception = 'r; expires 2099-01-01; approved-by: someone';
 const e2e = `apps/svelte/${e2eFiles.testDir}`;
 
 // [file the probe pretends to be, its code, the rule that must report it as an error]
@@ -26,6 +35,40 @@ const probes = [
   // PR #14: the Firebase config was printed to the browser console
   ['apps/svelte/src/probe.ts', "console.info('Firebase', {});\n", 'no-console'],
   ['apps/svelte/src/routes/probe.svelte', '<script lang="ts">\n  console.log(\'x\');\n</script>\n', 'no-console'],
+  ['apps/svelte/src/probe.ts', "window.console.log('x');\n", 'no-restricted-properties'],
+  ['apps/svelte/src/probe.ts', "globalThis.console.warn('x');\n", 'no-restricted-properties'],
+  // an exception to no-console goes on its line, with a reason, an expiry date and an approver
+  ['apps/svelte/src/probe.ts', "// eslint-disable-next-line no-console\nconsole.log('x');\n", 'local/dated-exception'],
+  [
+    'apps/svelte/src/probe.ts',
+    "// eslint-disable-next-line no-console -- r; expires 2020-01-01; approved-by: someone\nconsole.log('x');\n",
+    'local/dated-exception'
+  ],
+  [
+    'apps/svelte/src/probe.ts',
+    "// eslint-disable-next-line no-console -- r; expires 2027-02-30; approved-by: someone\nconsole.log('x');\n",
+    'local/dated-exception'
+  ],
+  [
+    'apps/svelte/src/probe.ts',
+    `/* eslint-disable no-console -- ${exception} */\nconsole.log('x');\n`,
+    'local/dated-exception'
+  ],
+  [
+    'apps/svelte/src/probe.ts',
+    "/* eslint-disable */\nconsole.log('x');\n",
+    '@eslint-community/eslint-comments/no-unlimited-disable'
+  ],
+  [
+    'apps/svelte/src/routes/probe.svelte',
+    '<!-- eslint-disable -->\n<p>{console.log(1)}</p>\n',
+    'local/dated-exception'
+  ],
+  [
+    'apps/svelte/src/routes/probe.svelte',
+    '<!-- eslint-disable-next-line no-console -->\n<p>{console.log(1)}</p>\n',
+    'local/dated-exception'
+  ],
   // PR #14: +layout.ts and AnalyticService each called initializeApp
   [
     'apps/svelte/src/routes/+layout.ts',
@@ -65,4 +108,40 @@ test('a rune module with type annotations parses', async () => {
     result.messages.filter(m => m.fatal),
     []
   );
+});
+
+test('a dated, approved exception lets its line through', async () => {
+  const code = `// eslint-disable-next-line no-console -- ${exception}\nconsole.log('x');\n`;
+  const [result] = await eslint.lintText(code, { filePath: 'apps/svelte/src/probe.ts' });
+  assert.deepEqual(result.messages, []);
+});
+
+test('an exception that silences nothing fails', async () => {
+  const code = `// eslint-disable-next-line no-console -- ${exception}\nexport const x = 1;\n`;
+  const [result] = await eslint.lintText(code, { filePath: 'apps/svelte/src/probe.ts' });
+  assert.ok(
+    result.messages.some(m => m.severity === 2 && m.message.startsWith('Unused eslint-disable directive')),
+    JSON.stringify(result.messages)
+  );
+});
+
+test('switching off the guard itself does not hide a bad exception', async () => {
+  const code = "/* eslint-disable local/dated-exception, no-console -- x */\nconsole.log('x');\n";
+  const [result] = await eslintNoDirectives.lintText(code, { filePath: 'apps/svelte/src/probe.ts' });
+  assert.ok(
+    result.messages.some(m => m.ruleId === 'local/dated-exception'),
+    JSON.stringify(result.messages)
+  );
+});
+
+// the backstop of the probe above, on the app as it is
+test('every directive comment in the app passes its guards, with no directive able to silence them', async () => {
+  const results = await eslintNoDirectives.lintFiles(['apps/svelte']);
+  assert.ok(results.length > 20, `only ${results.length} files linted`);
+  const problems = results.flatMap(result =>
+    result.messages
+      .filter(m => directiveGuards.has(m.ruleId))
+      .map(m => `${result.filePath}:${m.line} ${m.ruleId}: ${m.message}`)
+  );
+  assert.deepEqual(problems, []);
 });

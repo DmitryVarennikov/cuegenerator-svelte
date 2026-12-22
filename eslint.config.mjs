@@ -9,6 +9,8 @@ import prettier from 'eslint-config-prettier';
 import { importX } from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import globals from 'globals';
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import local from './eslint-local-rules.mjs';
 import e2eFiles from './apps/svelte/e2e-files.json' with { type: 'json' };
 
 const app = 'apps/svelte';
@@ -28,7 +30,18 @@ const firebaseAppOnce = {
   message: `Import firebaseApp from ${firebaseAppOwner}: it is the only place that calls initializeApp.`
 };
 
+// whatever reaches the browser console is public: PR #14 printed the Firebase config there. Through the global
+// objects too (`window.console.log`), which no-console does not see.
+const consoleMessage = 'Nothing in the app writes to the browser console (an exception goes on its line, see below).';
+const consoleThroughGlobals = ['window', 'globalThis', 'self'].map(object => ({
+  object,
+  property: 'console',
+  message: consoleMessage
+}));
+
 export default defineConfig([
+  // a disable directive that no longer silences anything fails lint, so a stale exception can't linger
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
     ignores: [
       // left over from the old build/turbo setup: an old checkout may still have them
@@ -56,6 +69,10 @@ export default defineConfig([
   {
     files: [`${app}/**/*.{js,mjs,cjs,ts,mts,cts,svelte}`],
     extends: [js.configs.recommended, tseslint.configs.recommended, svelte.configs.recommended],
+    plugins: {
+      local,
+      '@eslint-community/eslint-comments': eslintComments.recommended.plugins['@eslint-community/eslint-comments']
+    },
     languageOptions: {
       globals: { ...globals.browser, ...globals.node }
     },
@@ -63,9 +80,14 @@ export default defineConfig([
       // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
       // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
       'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
-      // whatever reaches the browser console is public: PR #14 printed the Firebase config there. An exception goes on
-      // its line: `// eslint-disable-next-line no-console -- <reason>; expires <date>; approved-by: <GitHub user>`
+      // An exception goes on its line, and local/dated-exception checks it:
+      // `// eslint-disable-next-line no-console -- <reason>; expires YYYY-MM-DD; approved-by: <GitHub user>`
       'no-console': 'error',
+      'no-restricted-properties': ['error', ...consoleThroughGlobals],
+      'local/dated-exception': ['error', { rules: ['no-console', 'no-restricted-properties'] }],
+      // no directive may switch off every rule at once (`/* eslint-disable */`), and each one says why
+      '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+      '@eslint-community/eslint-comments/require-description': 'error',
       'no-restricted-imports': ['error', { paths: [noEventDispatcher, firebaseAppOnce] }]
     }
   },
