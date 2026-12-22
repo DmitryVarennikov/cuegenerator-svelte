@@ -201,6 +201,38 @@ test('copying part of the cue, across lines and blocks, gives exactly that part 
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
 });
 
+test('the browser’s own text of a selection in the cue is the cue’s, with no line added for the elements', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page);
+  const cue = await cueText(page);
+  // what a selection drag, the primary selection (middle-click paste) and a selection past the cue's edge take: the
+  // browser's text of the layout, not the nodes' (Playwright can't start a selection drag in Chromium, so this is the
+  // Selection.toString() the drag would carry)
+  const selectionText = () => page.evaluate(() => window.getSelection()!.toString());
+  expect(await cueBox(page).evaluate(el => (el as HTMLElement).innerText)).toBe(cue);
+
+  // the whole cue (Ctrl/Cmd+A), its final newline included
+  await cueBox(page).focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  expect(await selectionText()).toBe(cue);
+
+  // a range across two blocks, by the mouse: from the start of track 1's TITLE line into track 2's TITLE
+  await page.mouse.click(5, 5);
+  const from = await block(page, 0).locator('.line').nth(2).boundingBox();
+  const to = await block(page, 1).locator('.line').nth(2).locator('.tok-string').boundingBox();
+  await page.mouse.move(from!.x + 1, from!.y + from!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const selected = await selectionText();
+  const start = cue.indexOf('    TITLE "Kerala"');
+  expect(selected).toMatch(/^ {4}TITLE "Kerala"\n {4}INDEX 01 00:00:00\n {2}TRACK 02 AUDIO\n[\s\S]* {4}TITLE "Ba/);
+  expect(selected).toBe(cue.slice(start, start + selected.length));
+});
+
 test('the cue is a focusable region named "Cue", read as plain text', async ({ page }) => {
   await page.goto('/');
   await fillForm(page);
@@ -393,6 +425,63 @@ test('the caret in the tracklist lights its track, for keyboard users; a blank l
   await page.keyboard.press('Tab');
   await expect(linkedBlocks(page)).toHaveCount(0);
   await expect(linkedLines(page)).toHaveCount(0);
+});
+
+test('a held arrow key moves the lit track with the caret, and scrolls the cue, before the key is released', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await fillForm(page, sixtyTracks);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(block(page, 0)).toBeInViewport({ ratio: 1 });
+  await expect(block(page, 40)).not.toBeInViewport();
+
+  // the key held down: keydown repeats, no keyup
+  for (let line = 1; line <= 3; line++) {
+    await page.keyboard.down('ArrowDown');
+    await expect(block(page, line)).toHaveClass(/linked/);
+    await expect(sourceLine(page, line)).toHaveClass(/linked/);
+  }
+  for (let i = 0; i < 37; i++) await page.keyboard.down('ArrowDown');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(block(page, 40)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.keyboard.up('ArrowDown');
+  await expect(block(page, 40)).toHaveClass(/linked/);
+});
+
+test('a selection made with Shift+arrows lights the track of the caret’s line, not of where it started', async ({
+  page
+}) => {
+  await page.goto('/');
+  await fillForm(page);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.focus();
+  await textarea.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown');
+  // a forward selection from line 1 to line 4: the caret is on line 4
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBe(0);
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  // a backward selection, from line 6 up to line 4: the caret is on line 4, where it started is line 6
+  await textarea.evaluate(el => {
+    const ta = el as HTMLTextAreaElement;
+    const at = ta.value.indexOf('06.');
+    ta.setSelectionRange(at, at);
+  });
+  await expect(block(page, 5)).toHaveClass(/linked/);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+ArrowUp');
+  expect(await textarea.evaluate(el => (el as HTMLTextAreaElement).selectionDirection)).toBe('backward');
+  await expect(block(page, 3)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 3)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
 });
 
 test('typing hands the light to the caret, from a line or a block the pointer was left on', async ({ page }) => {

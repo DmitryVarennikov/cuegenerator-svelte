@@ -97,16 +97,36 @@
     pointer = undefined;
     onpointerline(undefined);
   };
+  // the caret's line, last reported (undefined while the field has no focus)
+  let caretAt: number | undefined;
+  /** The line of the caret: the moving end of a selection (Shift+arrows, a drag), not where it started. */
+  const caretLine = (ta: HTMLTextAreaElement) =>
+    lineAtOffset(ta.value, ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd);
   const caret = (reveal = true) => {
-    if (textarea) oncaretline(lineAtOffset(textarea.value, textarea.selectionStart), reveal);
+    if (!textarea) return;
+    caretAt = caretLine(textarea);
+    oncaretline(caretAt, reveal);
   };
+  // the caret moved (a key, held or not, a click, a drag): its track follows at once, and only when its line changed
+  const follow = () => {
+    if (!textarea || document.activeElement !== textarea) return;
+    if (caretLine(textarea) !== caretAt) caret();
+  };
+  $effect(() => {
+    document.addEventListener('selectionchange', follow);
+    return () => document.removeEventListener('selectionchange', follow);
+  });
   // typing: the caret lights its track, not a line the pointer was left on
   const handOver = () => {
     pointer = undefined;
     onpointerline(undefined);
     ontype?.();
   };
-  const onkeydown = () => handOver();
+  const onkeydown = () => {
+    handOver();
+    // for a browser that fires no selectionchange for a text field: the key has moved the caret by the next frame
+    requestAnimationFrame(follow);
+  };
   const oninput = (event: Event) => {
     handOver();
     const { inputType } = event as InputEvent;
@@ -153,11 +173,11 @@
     {onpointerleave}
     {onkeydown}
     {oninput}
-    onclick={() => caret()}
-    onkeyup={() => caret()}
-    onselect={() => caret()}
     onfocus={() => caret()}
-    onblur={() => oncaretline(undefined, false)}></textarea>
+    onblur={() => {
+      caretAt = undefined;
+      oncaretline(undefined, false);
+    }}></textarea>
 </div>
 
 <style>

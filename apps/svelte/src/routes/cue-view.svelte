@@ -72,8 +72,9 @@
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
   };
 
-  // a copy from inside the cue is the cue's own text: its characters and newlines, whatever the browser would make of
-  // the line elements (Range.toString() is the text of the nodes, never of their layout)
+  // a copy from inside the cue is the cue's own text, character for character: the browser's own copy text matches it
+  // but for what it rewrites on the way to the clipboard (a non-breaking space as a space, CRLF newlines on Windows)
+  // (Range.toString() is the text of the nodes, never of their layout)
   const oncopy = (event: ClipboardEvent) => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !event.clipboardData) return;
@@ -131,9 +132,13 @@
   {onkeydown}
   {oncopy}
 >
-  <!-- no whitespace between the tags: the box shows (and copies) its text nodes as they are, newlines included -->
+  <!-- no whitespace between the tags: the box shows its text nodes as they are, newlines included. Only those newlines
+       break the lines: every element inside is inline (a block is an inline-block, its lines plain spans), so the
+       browser's own text of a selection (a drag, the primary selection, Selection.toString) is the cue's, with no line
+       break added for an element's box. A block's last newline goes after it, in the outer text, to start the next
+       block's row -->
   <!-- prettier-ignore -->
-  <div class="cue-text">{#each blocks as block (block.key)}<span class={['block', { linked: block.track !== undefined && block.track === active }]} data-track={block.track}>{#each block.lines as line (line.key)}<span class="line">{#each line.tokens as token, i (i)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}{#if line.newline}{newline}{/if}</span>{/each}</span>{/each}</div>
+  <div class="cue-text">{#each blocks as block (block.key)}<span class={['block', { linked: block.track !== undefined && block.track === active }]} data-track={block.track}>{#each block.lines as line, j (line.key)}<span class="line">{#each line.tokens as token, i (i)}{#if token.kind === 'plain'}{token.text}{:else}<span class="tok-{token.kind}">{token.text}</span>{/if}{/each}{#if line.newline && j < block.lines.length - 1}{newline}{/if}</span>{/each}</span>{#if block.lines.at(-1)?.newline}{newline}{/if}{/each}</div>
 </div>
 
 <style>
@@ -143,21 +148,28 @@
     width: max-content;
     min-width: 100%;
     padding: 0.5rem 0;
+    /* no strut of its own: each row is as tall as the block on it, and the mark at the end as tall as itself */
+    line-height: 0;
   }
-  .block,
-  .line {
-    display: block;
-  }
-  .line {
-    padding: 0 0.625rem;
-    /* an empty line (a newline only) keeps its height */
-    min-height: calc(var(--line-height-mono) * 1em);
-  }
-  .line:empty {
-    min-height: 0;
-  }
+  /* one row of the box per block, started by the newline before it; as wide as the box, so its tint and edge run the
+     whole width */
   .block {
+    display: inline-block;
+    vertical-align: top;
+    box-sizing: border-box;
+    min-width: 100%;
+    padding: 0 0.625rem;
     transition: background-color var(--duration-state) var(--ease-out);
+  }
+  .line {
+    line-height: var(--line-height-mono);
+  }
+  /* the cue's last line when empty (the cue ends with its newline): a 1px mark after that newline, so the browser
+     counts it in a selection's text (Chromium drops a final newline that nothing visible follows) */
+  .line:empty {
+    display: inline-block;
+    vertical-align: top;
+    height: 1px;
   }
   .block.linked {
     background-color: var(--color-linked);
