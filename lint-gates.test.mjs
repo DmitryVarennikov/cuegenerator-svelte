@@ -23,6 +23,9 @@ const probes = [
   ['packages/core/src/probe.mts', 'debugger;\n', 'no-debugger'],
   // PR #17: nothing linted the root's own config files
   ['probe.mjs', 'const unused = 1;\n', '@typescript-eslint/no-unused-vars'],
+  // PR #14: the Firebase config was printed to the browser console
+  ['apps/svelte/src/probe.ts', "console.info('Firebase', {});\n", 'no-console'],
+  ['apps/svelte/src/routes/probe.svelte', '<script lang="ts">\n  console.log(\'x\');\n</script>\n', 'no-console'],
   // PR #16: legacy Svelte syntax that runes mode only warns about, or compiles silently
   ['apps/svelte/src/routes/probe.svelte', '<div><slot /></div>\n', 'svelte/valid-compile'],
   ['apps/svelte/src/routes/probe.svelte', '<button on:click={() => {}}>x</button>\n', 'svelte/valid-compile'],

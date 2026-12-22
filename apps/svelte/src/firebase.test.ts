@@ -44,11 +44,14 @@ describe('createFirebaseApp', () => {
  * dynamic, after vi.resetModules(), and so are those of the mocked packages, whose mocks are then new too.
  */
 describe('the site with a Firebase config', () => {
-  let log: ReturnType<typeof vi.spyOn>;
+  // every console method: the config must not reach the browser console through any of them
+  let consoleSpies: Array<ReturnType<typeof vi.spyOn>>;
   beforeEach(async () => {
     vi.resetModules();
     vi.doMock('./config', () => ({ firebaseConfig: config }));
-    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    consoleSpies = (['log', 'info', 'debug', 'warn', 'error', 'trace'] as const).map(method =>
+      vi.spyOn(console, method).mockImplementation(() => undefined)
+    );
     const { initializeApp } = await import('firebase/app');
     const { initializeAnalytics, logEvent } = await import('firebase/analytics');
     const { initializeAppCheck } = await import('firebase/app-check');
@@ -81,7 +84,7 @@ describe('the site with a Firebase config', () => {
     await import('./routes/+layout');
     await import('./services');
 
-    const logged = JSON.stringify(log.mock.calls);
+    const logged = JSON.stringify(consoleSpies.map(spy => spy.mock.calls));
     for (const value of Object.values(config)) expect(logged).not.toContain(value);
   });
 

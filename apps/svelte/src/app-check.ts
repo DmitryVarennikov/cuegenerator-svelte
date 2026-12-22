@@ -39,6 +39,7 @@ export function createAppCheck(
       isTokenAutoRefreshEnabled: true
     });
   } catch (e) {
+    // eslint-disable-next-line no-console -- why App Check is off, the error's message only; expires 2027-06-30; approved-by: DmitryVarennikov
     console.warn('App Check is off:', e instanceof Error ? e.message : e);
     return undefined;
   }

@@ -49,6 +49,9 @@ export default defineConfig([
       // the site has no base path, so a plain "/help" is already right; resolve() would prerender it as "./help"
       // (SvelteKit's relative paths), changing the markup the e2e tests check. goto() and the history calls stay checked.
       'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
+      // whatever reaches the browser console is public: PR #14 printed the Firebase config there. An exception goes on
+      // its line: `// eslint-disable-next-line no-console -- <reason>; expires <date>; approved-by: <GitHub user>`
+      'no-console': 'error',
       // legacy syntax that runes mode still compiles: `createEventDispatcher` with no warning at all, so ban the import
       // (callback props replace it)
       'no-restricted-imports': [
