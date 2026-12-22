@@ -50,7 +50,7 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 
 ## Lint and format
 
-- `npm run lint` needs `pipx` and `go` on the machine (`brew install pipx go`): its `lint:workflows` runs pinned zizmor and actionlint on `.github/workflows` (unpinned actions, template injection, broad permissions, persisted credentials).
+- `npm run lint:workflows` runs pinned zizmor and actionlint on `.github/workflows` (unpinned actions, template injection, broad permissions, persisted credentials); it needs `pipx` and `go` (`brew install pipx go`). Run it after changing a workflow. CI runs it in its own job of the pull request workflow only, outside `lint` and `pre-deploy`: it fetches both tools from PyPI and the Go proxy, and an outage there must not block the live deploy, nor need pipx or go for pre-push.
 - `npm run lint` at the root first checks the root's own config files (`lint:root`: `prettier --check` and `eslint` on `*.{js,mjs,cjs,ts,mts,cts}`, so `eslint.config.mjs` itself, with the root `.prettierrc`), then runs each workspace's `lint`: `prettier --check . && eslint .`. `npm run format` covers the same files. Both are part of `pre-deploy`, so CI and pre-push fail on either.
 - ESLint with one flat config for both workspaces, `eslint.config.mjs` at the root; there is no `.eslintrc*` or `.eslintignore` (ignores are in the config). ESLint looks the config up from each linted file's directory, so `eslint .` run in a workspace finds it. All ESLint packages are root `devDependencies`, since the config imports them from there.
   - Both workspaces lint `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` and `.cts` (`.cjs` and core's `.js` as CommonJS, `require()` allowed); the app also `.svelte` and rune modules (`.svelte.ts`, parsed with the TypeScript parser).
@@ -101,7 +101,7 @@ When a correction repeats a rule below that nothing enforces, enforce it in the 
 | Firebase is initialised once, in `apps/svelte/src/firebase.ts` | ESLint `no-restricted-imports` of `initializeApp` (`firebase/app`, `@firebase/app`) and of `firebase/compat/app` |
 | e2e tests take `test` from `apps/svelte/tests/fixtures.ts` | ESLint `no-restricted-imports`, over the folder in `apps/svelte/e2e-files.json` |
 | Each lint rule covers every file type the tools run | `lint-gates.test.mjs` |
-| Workflows: actions pinned by SHA, least permissions, no persisted credentials, no injection | `npm run lint:workflows` (zizmor, actionlint) |
+| Workflows: actions pinned by SHA, least permissions, no persisted credentials, no injection | `npm run lint:workflows` (zizmor, actionlint), the `lint_workflows` job on every pull request |
 | One Node version, in `.nvmrc` | `node-version-file: .nvmrc` in both workflows |
 | Repo paths named here exist | `claude-md-paths.test.mjs` |
 | Keep the server's App Check status and plans out of this repo (it is public) | rule only (judgment): no check can tell a statement of the server's posture from a description of the client |
