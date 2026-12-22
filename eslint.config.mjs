@@ -9,6 +9,7 @@ import prettier from 'eslint-config-prettier';
 import { importX } from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import globals from 'globals';
+import e2eFiles from './apps/svelte/e2e-files.json' with { type: 'json' };
 
 const app = 'apps/svelte';
 const core = 'packages/core';
@@ -66,11 +67,11 @@ export default defineConfig([
   },
   {
     // e2e tests take `test` from tests/fixtures.ts, whose context blocks every third-party request (GA4, Firebase,
-    // reCAPTCHA): a test importing @playwright/test directly would send real hits to production. Playwright runs every
-    // file under tests/ with one of its extensions whose path matches `testMatch` (playwright.config.ts), an unanchored
-    // regex: `*.spec.*` and `.js` too, and even `latest.ts`. So the rule covers every such file but the fixture itself.
-    files: [`${app}/tests/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}`],
-    ignores: [`${app}/tests/fixtures.ts`],
+    // reCAPTCHA): a test importing @playwright/test directly would send real hits to production. The folder comes from
+    // apps/svelte/e2e-files.json, which playwright.config.ts reads too, and the rule covers every file in it but the
+    // fixture itself, whatever `testMatch` picks.
+    files: [`${app}/${e2eFiles.testDir}/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}`],
+    ignores: [`${app}/${e2eFiles.testDir}/fixtures.ts`],
     rules: {
       'no-restricted-imports': [
         'error',

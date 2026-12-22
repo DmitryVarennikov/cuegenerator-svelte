@@ -1,0 +1,4 @@
+{
+  "testDir": "tests",
+  "testMatch": "**/*.test.ts"
+}
