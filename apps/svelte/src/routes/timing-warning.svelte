@@ -45,11 +45,14 @@
 </div>
 
 <style>
+  /* it floats over the bottom of the cue (form.svelte), so the cue does not move when it appears: it rises in */
   p {
-    margin: 0 0 0.5rem;
+    margin: 0.5rem 0 0;
     padding: 0.5rem 0.75rem;
     font-size: var(--font-size-small);
     border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    animation: enter var(--duration-enter) var(--ease-enter) both;
   }
   /* a warning, not an action: its own amber edge on a warm surface, so the mustard stays for actions and links */
   .warning {
@@ -58,11 +61,14 @@
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-warning);
   }
+  /* the one interactive part: the slot it floats in lets the pointer through to the cue (form.svelte) */
   .warning a {
     font-weight: var(--font-weight-strong);
+    pointer-events: auto;
   }
   .notice {
     color: var(--color-text-secondary);
+    background-color: var(--color-page);
     border: 1px solid var(--color-border);
   }
 </style>

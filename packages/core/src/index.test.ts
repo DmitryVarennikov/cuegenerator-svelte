@@ -22,6 +22,9 @@ describe('public API', () => {
   it('exports the cue tokenizer', () => {
     expect(core.tokenizeCue('TRACK 01')).toStrictEqual([core.tokenizeCueLine('TRACK 01')]);
   });
+  it('exports the display form of a cue time', () => {
+    expect(core.cueTimeToDisplay('23:55:00')).toBe('23:55');
+  });
 });
 
 describe('public types', () => {

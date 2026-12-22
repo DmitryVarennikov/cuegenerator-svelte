@@ -36,10 +36,9 @@ describe('createCueHistoryStore', () => {
     const store = createCueHistoryStore();
     expect(get(store)).toBeUndefined();
 
-    const unsubscribe = store.subscribe(() => undefined); // the store writes the storage for its subscribers
     expect(() => store.set(cueState)).not.toThrow();
     expect(get(store)).toEqual(cueState);
-    unsubscribe();
+    expect(store.current()).toEqual(cueState);
   });
   it('starts empty when the stored history is not valid JSON', async () => {
     const { createCueHistoryStore } = await importStoresWith({ getItem: () => '{oops', setItem: vi.fn() });
@@ -49,10 +48,34 @@ describe('createCueHistoryStore', () => {
     const setItem = vi.fn();
     const { createCueHistoryStore, cueHistoryKey } = await importStoresWith({ getItem: () => null, setItem });
     const store = createCueHistoryStore();
-    const unsubscribe = store.subscribe(() => undefined); // the store writes the storage for its subscribers
     store.set(cueState);
-    unsubscribe();
+    expect(setItem).toHaveBeenCalledTimes(1);
     expect(setItem).toHaveBeenLastCalledWith(cueHistoryKey, JSON.stringify([cueState]));
+  });
+  it('never writes the local storage when the last cue is read, so a stale tab keeps a newer save of another', async () => {
+    const older: CueState = { ...cueState, output: { cue: 'PERFORMER "older"\n' } };
+    const newer = JSON.stringify([cueState, older]); // what another tab saved since this one loaded
+    let stored = JSON.stringify([older]);
+    const setItem = vi.fn((_key: string, value: string) => (stored = value));
+    const { createCueHistoryStore } = await importStoresWith({ getItem: () => stored, setItem });
+    const store = createCueHistoryStore();
+    stored = newer;
+
+    expect(store.current()).toEqual(older);
+    expect(get(store)).toEqual(older);
+    const unsubscribe = store.subscribe(() => undefined);
+    unsubscribe();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(stored).toBe(newer);
+  });
+  it('keeps the newest cues first, at most the limit plus one', async () => {
+    const setItem = vi.fn();
+    const { createCueHistoryStore, cueHistoryKey } = await importStoresWith({ getItem: () => null, setItem });
+    const store = createCueHistoryStore(2);
+    const cues = [1, 2, 3, 4].map(n => ({ ...cueState, output: { cue: `TITLE "${n}"\n` } }));
+    for (const cue of cues) store.set(cue);
+    expect(store.current()).toEqual(cues[3]);
+    expect(setItem).toHaveBeenLastCalledWith(cueHistoryKey, JSON.stringify([cues[3], cues[2], cues[1]]));
   });
 });
 

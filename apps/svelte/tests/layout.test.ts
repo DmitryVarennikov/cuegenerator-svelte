@@ -93,17 +93,18 @@ test('every control and link of the form page shows a focus ring of at least 3:1
 }) => {
   await page.goto('/');
   await fillForm(page);
-  // a saved cue enables "Load my prev Cue", so it is in the tab order too
-  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
-  await expect(page.getByRole('button', { name: 'Load my prev Cue' })).toBeEnabled();
+  // a saved cue enables "Restore last cue", so it is in the tab order too
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .cue' }).click()]);
+  await expect(page.getByRole('button', { name: 'Restore last cue' })).toBeEnabled();
 
   const names = await tabThrough(page);
   expect(names).toEqual(
     expect.arrayContaining([
       'Cuegenerator',
       'Feedback',
-      'Save Cue to file',
-      'Load my prev Cue',
+      'Copy',
+      'Download .cue',
+      'Restore last cue',
       'performer',
       'title',
       'fileName',
@@ -122,7 +123,8 @@ test("the timing warning's Help link shows a focus ring of at least 3:1 on the w
   await page.goto('/');
   await fillForm(page, { timings: '' });
   await expect(page.getByTestId('timing-warning')).toBeVisible();
-  await page.getByLabel('Timings:').focus();
+  // the warning floats over the cue, and follows it in the tab order
+  await page.locator('#cue').focus();
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('timing-warning').getByRole('link', { name: 'Help' })).toBeFocused();
   expectVisibleRing(await focusRing(page));
@@ -201,8 +203,9 @@ for (const width of [360, 390, 760]) {
       'header .logo svg',
       '[data-testid=cues-counter]',
       'a:text-is("Feedback")',
-      'button:text-is("Save Cue to file")',
-      'button:text-is("Load my prev Cue")',
+      'button:text-is("Copy")',
+      'button:text-is("Download .cue")',
+      'button:text-is("Restore last cue")',
       '#performer',
       '#regionsList',
       '#cue'

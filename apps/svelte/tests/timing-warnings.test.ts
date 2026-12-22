@@ -33,7 +33,7 @@ async function stubNetwork(page: Page) {
 }
 
 const isCounterPost = (request: Request) => request.method() === 'POST' && request.url().endsWith('/api/counter');
-const saveButton = (page: Page) => page.getByRole('button', { name: 'Save Cue to file' });
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Download .cue' });
 const warning = (page: Page) => page.getByTestId('timing-warning');
 const durationsNotice = (page: Page) => page.getByTestId('durations-notice');
 

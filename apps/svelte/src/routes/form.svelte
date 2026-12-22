@@ -1,28 +1,36 @@
 <script module lang="ts">
+  import type { Snippet } from 'svelte';
   import { cueGeneratorFactory, fileTypes } from '@cuegenerator-v2/core';
   import { cueStore } from '../stores';
   import type { CueInputState } from '../types';
+  import { exampleCueInput, placeholders } from '../examples';
+  import { trackSummary } from '../track-summary';
+  import OutputHeader from './output-header.svelte';
   import TimingWarning from './timing-warning.svelte';
 
   const cueGenerator = cueGeneratorFactory();
+  const exampleCue = cueGenerator.create(exampleCueInput);
 </script>
 
 <script lang="ts">
-  // the initial values; the inputs below edit them in place
+  // the initial values; the inputs below edit them in place. `restore` goes above the fields (the Restore button)
   let {
     performer = '',
     title = '',
     fileName = '',
     fileType = fileTypes[0],
     trackList = '',
-    regionsList = ''
-  }: Partial<CueInputState> = $props();
+    regionsList = '',
+    restore
+  }: Partial<CueInputState> & { restore?: Snippet } = $props();
 
   const output = $derived(
     cueGenerator.createWithDiagnostics({ performer, title, fileName, fileType, trackList, regionsList })
   );
   const cue = $derived(output.cue);
   const diagnostics = $derived(output.diagnostics);
+  // shown in the output header only: the store, and so the saved cue, keeps the cue and its diagnostics only
+  const summary = $derived(trackSummary(output.tracks));
 
   $effect(() => {
     cueStore.set({
@@ -30,17 +38,62 @@
       output: { cue, diagnostics }
     });
   });
+
+  // the timing warning floats over the bottom of the cue: the cue's box stays put, and its text gets that much more
+  // room at the bottom, so its last lines can still be scrolled clear of the warning
+  let warningHeight = $state(0);
+  // ...and it keeps clear of the cue's scrollbars: inset by their gutters, which come and go with the cue's length,
+  // its longest line and the box's size (0 with overlay scrollbars, where the slot lets the pointer through instead)
+  let cueBox: HTMLTextAreaElement | undefined = $state();
+  let gutter = $state({ right: 0, bottom: 0 });
+  const measureGutter = (box: HTMLTextAreaElement) => {
+    const style = getComputedStyle(box);
+    const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const right = Math.max(0, box.offsetWidth - box.clientWidth - borderX);
+    const bottom = Math.max(0, box.offsetHeight - box.clientHeight - borderY);
+    if (right !== gutter.right || bottom !== gutter.bottom) gutter = { right, bottom };
+  };
+  $effect(() => {
+    if (!cueBox) return;
+    const box = cueBox;
+    const observer = new ResizeObserver(() => measureGutter(box));
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
+  // the scrollbars also change with the cue and the room left for the warning
+  $effect(() => {
+    void cue;
+    void warningHeight;
+    if (cueBox) measureGutter(cueBox);
+  });
 </script>
 
 <div class="container">
   <section class="panel panel-left">
+    <div class="toolbar">{@render restore?.()}</div>
     <label for="performer">Performer:</label>
     <!-- svelte-ignore a11y_autofocus -->
-    <input type="text" name="performer" id="performer" autocomplete="off" autofocus={true} bind:value={performer} />
+    <input
+      type="text"
+      name="performer"
+      id="performer"
+      autocomplete="off"
+      autofocus={true}
+      placeholder={placeholders.performer}
+      bind:value={performer}
+    />
     <label for="title">Title:</label>
-    <input type="text" name="title" id="title" autocomplete="off" bind:value={title} />
+    <input type="text" name="title" id="title" autocomplete="off" placeholder={placeholders.title} bind:value={title} />
     <label for="fileName">File name:</label>
-    <input type="text" name="fileName" id="fileName" autocomplete="off" bind:value={fileName} />
+    <input
+      type="text"
+      name="fileName"
+      id="fileName"
+      autocomplete="off"
+      placeholder={placeholders.fileName}
+      bind:value={fileName}
+    />
     <label for="fileType">File type:</label>
     <select name="fileType" id="fileType" bind:value={fileType}>
       {#each fileTypes as fileType (fileType)}
@@ -48,37 +101,83 @@
       {/each}
     </select>
     <label for="trackList">Tracklist:</label>
-    <textarea name="trackList" id="trackList" autocomplete="off" bind:value={trackList}></textarea>
+    <textarea
+      name="trackList"
+      id="trackList"
+      autocomplete="off"
+      placeholder={placeholders.trackList}
+      bind:value={trackList}></textarea>
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help">Help</a></sup></label>
-    <textarea name="regionsList" id="regionsList" autocomplete="off" bind:value={regionsList}></textarea>
+    <textarea
+      name="regionsList"
+      id="regionsList"
+      autocomplete="off"
+      placeholder={placeholders.regionsList}
+      bind:value={regionsList}></textarea>
   </section>
   <section class="panel panel-right">
-    <TimingWarning
-      timingWarning={diagnostics?.timingWarning ?? 'none'}
-      durationsConverted={diagnostics?.durationsConverted ?? false}
-    />
-    <textarea id="cue" readonly wrap="off" value={cue}></textarea>
+    <OutputHeader {summary} />
+    <div class="output-body">
+      <textarea
+        id="cue"
+        bind:this={cueBox}
+        readonly
+        wrap="off"
+        value={cue}
+        aria-describedby={cue ? undefined : 'cue-empty-hint'}
+        style:padding-bottom={warningHeight ? `calc(${warningHeight}px + 1rem)` : undefined}></textarea>
+      {#if !cue}
+        <!-- the empty cue: what to do, and a dimmed example of what comes out (decorative: not the cue's text) -->
+        <div class="empty" data-testid="cue-empty">
+          <p id="cue-empty-hint">Paste a tracklist to get its cue here.</p>
+          <pre aria-hidden="true">{exampleCue}</pre>
+        </div>
+      {/if}
+      <div
+        class="warning-slot"
+        bind:clientHeight={warningHeight}
+        style:right={`calc(0.5rem + ${gutter.right}px)`}
+        style:bottom={`calc(0.5rem + ${gutter.bottom}px)`}
+      >
+        <TimingWarning
+          timingWarning={diagnostics?.timingWarning ?? 'none'}
+          durationsConverted={diagnostics?.durationsConverted ?? false}
+        />
+      </div>
+    </div>
   </section>
 </div>
 
 <style>
+  /* the form and the cue side by side, filling the page's height: the Tracklist and the cue take what is left and
+     scroll inside */
   .container {
+    flex: 1 1 0;
+    min-height: 0;
     margin-top: 1.5rem;
     display: grid;
     gap: 1.5rem;
-    grid-template-columns: 1fr 1fr;
-    height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .panel {
     display: grid;
+    row-gap: 0.5rem;
+    min-height: 0;
   }
   .panel-left {
-    grid-template-columns: 100px 1fr;
-    grid-template-rows: repeat(4, auto) 1fr auto;
-    row-gap: 0.5rem;
+    grid-template-columns: 100px minmax(0, 1fr);
+    /* the toolbar, four fields, the Tracklist (the rest, at least a few lines), the Timings */
+    grid-template-rows: auto repeat(4, auto) minmax(6rem, 1fr) auto;
+  }
+  /* the row above the fields, level with the cue's header: the quiet Restore button */
+  .toolbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height);
   }
   .panel-right {
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
   /* labels support the fields: smaller and quieter, on the fields' first line */
   label {
@@ -97,6 +196,11 @@
     border: 1px solid var(--color-border-on-surface);
     border-radius: var(--radius);
     resize: none;
+  }
+  /* an example of the value, dimmer than a value */
+  ::placeholder {
+    color: var(--color-placeholder);
+    opacity: 1;
   }
   input,
   select {
@@ -123,8 +227,13 @@
     font-size: var(--font-size-mono);
     line-height: var(--line-height-mono);
   }
+  #trackList {
+    height: 100%;
+  }
   #regionsList {
     height: 10em;
+    /* an exported timings file is tab-separated: narrower stops keep its columns on a phone's line */
+    tab-size: 4;
   }
   label sup {
     font-size: 0.75em;
@@ -137,23 +246,62 @@
   input:focus-visible {
     outline-offset: 1px;
   }
+  /* the cue, and what floats over it: the empty state and the timing warning */
+  .output-body {
+    position: relative;
+    min-height: 0;
+  }
+  /* read-only by its look: a step below the fields' cream, and the arrow cursor, not the text cursor */
   #cue {
-    background-image: url(/images/read-only.gif);
-    background-position: 50%;
-    background-repeat: no-repeat;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--color-surface-readonly);
+    cursor: default;
     /* a cue line never wraps: the box scrolls sideways instead */
     white-space: pre;
     overflow-wrap: normal;
     overflow-x: auto;
   }
-  /* one column on narrow screens: the form first, the cue after it */
+  .empty {
+    position: absolute;
+    inset: 1px;
+    padding: 0.5rem 0.625rem;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    color: var(--color-text-on-surface-secondary);
+  }
+  .empty p {
+    margin: 0 0 0.75rem;
+    font-size: var(--font-size-label);
+  }
+  .empty pre {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-mono);
+    line-height: var(--line-height-mono);
+    opacity: 0.55;
+  }
+  /* inset by the scrollbars' gutters (set inline); the pointer goes through to the cue but on the warning's link, so
+     the cue still scrolls, by wheel or by dragging, under the warning */
+  .warning-slot {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    pointer-events: none;
+  }
+  /* one column on narrow screens: the form first, the cue after it; the page scrolls */
   @media (max-width: 760px) {
     .container {
+      flex: none;
       grid-template-columns: minmax(0, 1fr);
-      height: auto;
     }
     .panel-left {
       grid-template-columns: 100px minmax(0, 1fr);
+      grid-template-rows: none;
     }
     /* 16px: iOS zooms into a field with smaller text on focus */
     textarea {
@@ -162,7 +310,7 @@
     #trackList {
       height: 12em;
     }
-    #cue {
+    .output-body {
       height: 24em;
     }
   }

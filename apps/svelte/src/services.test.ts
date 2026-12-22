@@ -400,10 +400,12 @@ describe('AnalyticService', () => {
     expect(initializeAnalytics).toHaveBeenCalledWith(app);
 
     service.logCueFileSaved();
+    service.logCueCopied();
     service.logPrevCueLoaded();
     service.logTimingWarningShown('backwards');
     expect(vi.mocked(logEvent).mock.calls).toEqual([
       [analytics, 'cue_file_saved', undefined],
+      [analytics, 'cue_copied', undefined],
       [analytics, 'prev_cue_loaded', undefined],
       [analytics, 'timing_warning_shown', { warning_type: 'backwards' }]
     ]);
@@ -412,6 +414,7 @@ describe('AnalyticService', () => {
   it('without a Firebase app (no config), initialises nothing and logs nothing', () => {
     const service = new AnalyticService(undefined);
     service.logCueFileSaved();
+    service.logCueCopied();
     service.logPrevCueLoaded();
     service.logTimingWarningShown('backwards');
 

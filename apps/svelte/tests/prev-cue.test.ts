@@ -6,8 +6,8 @@ async function stubNetwork(page: Page) {
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 42 } }));
 }
 
-const loadButton = (page: Page) => page.getByRole('button', { name: 'Load my prev Cue' });
-const saveButton = (page: Page) => page.getByRole('button', { name: 'Save Cue to file' });
+const loadButton = (page: Page) => page.getByRole('button', { name: 'Restore last cue' });
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Download .cue' });
 
 async function expectSavedCue(page: Page) {
   await expect(page.getByLabel('Performer:')).toHaveValue('Kreator');
@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
   await stubNetwork(page);
 });
 
-test('Load my prev Cue brings the saved cue back into the form every time it is clicked', async ({ page }) => {
+test('Restore last cue brings the saved cue back into the form every time it is clicked', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByLabel('Performer:')).toBeFocused();
   await expect(loadButton(page)).toBeDisabled();

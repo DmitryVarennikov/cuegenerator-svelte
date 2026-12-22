@@ -18,13 +18,13 @@ test('the help page has the Feedback link too', async ({ page }) => {
   await page.goto('/help');
   await expect(page.getByRole('link', { name: 'Feedback' })).toBeVisible();
 });
-test('save cue to file button is disabled', async ({ page }) => {
+test('Download .cue button is disabled', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Save Cue to file' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download .cue' })).toBeDisabled();
 });
-test('save cue to file button is enabled and disabled again', async ({ page }) => {
+test('Download .cue button is enabled and disabled again', async ({ page }) => {
   await page.goto('/');
-  const saveCueToFileBtn = page.getByRole('button', { name: 'Save Cue to file' });
+  const saveCueToFileBtn = page.getByRole('button', { name: 'Download .cue' });
 
   await page.getByLabel('Performer:').type('performer');
   await expect(saveCueToFileBtn).toBeEnabled();
@@ -33,9 +33,9 @@ test('save cue to file button is enabled and disabled again', async ({ page }) =
   // await page.getByLabel('Performer:').type(' ');
   // await expect(saveCueToFileBtn).toBeDisabled();
 });
-test('Load my prev Cue button is disabled when there is no previous cue in the local storage', async ({ page }) => {
+test('Restore last cue is disabled when there is no previous cue in the local storage', async ({ page }) => {
   await page.goto('/');
-  const btnLocator = page.getByRole('button', { name: 'Load my prev Cue' });
+  const btnLocator = page.getByRole('button', { name: 'Restore last cue' });
   await expect(btnLocator).toBeDisabled();
 
   // ???

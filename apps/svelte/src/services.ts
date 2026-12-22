@@ -106,6 +106,7 @@ export class ApiService {
 
 export enum AnalyticsEvent {
   CUE_FILE_SAVED = 'cue_file_saved',
+  CUE_COPIED = 'cue_copied',
   PREV_CUE_LOADED = 'prev_cue_loaded',
   TIMING_WARNING_SHOWN = 'timing_warning_shown'
 }
@@ -123,6 +124,9 @@ export class AnalyticService {
   }
   logCueFileSaved() {
     this.logEvent(AnalyticsEvent.CUE_FILE_SAVED);
+  }
+  logCueCopied() {
+    this.logEvent(AnalyticsEvent.CUE_COPIED);
   }
   logPrevCueLoaded() {
     this.logEvent(AnalyticsEvent.PREV_CUE_LOADED);
