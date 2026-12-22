@@ -4,3 +4,5 @@ node_modules/*
 public/*
 .vscode/*
 .firebase/*
+# google-github-actions/auth writes its credentials file into the workspace root in CI
+gha-creds-*.json
