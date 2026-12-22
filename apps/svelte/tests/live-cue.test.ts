@@ -610,6 +610,9 @@ const lit = (page: Page) =>
   }));
 
 test('a scroll under a still pointer lights the line, or the block, that comes under it', async ({ page }) => {
+  // what is lit, not the motion: each line lit scrolls the cue to its block, and a smooth scroll still under way would
+  // undo the test's own reset of the cue's scroll below
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await fillForm(page, sixtyTracks);

@@ -99,17 +99,25 @@
     settled = now;
     settledTracks = tracks;
   });
+  // where a smooth scroll to a block lit before is taking the box, until it ends: the next reveal is measured from
+  // there, not from the box's scrollTop on the way (which also lags behind the scroll under load). A block in view at
+  // that moment would else be left alone, and the scroll still under way would carry it out of view
+  let heading: number | undefined;
+  const onscrollend = () => (heading = undefined);
   function revealBlock(track: number | undefined) {
     if (track === undefined || !element) return;
     const block = element.querySelector<HTMLElement>(`[data-track="${track}"]`);
     if (!block) return;
     const style = getComputedStyle(element);
     const top = revealScrollTop(
-      element,
+      { scrollTop: heading ?? element.scrollTop, clientHeight: element.clientHeight },
       { top: block.offsetTop, height: block.offsetHeight },
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
-    if (top !== undefined) element.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
+    if (top === undefined) return;
+    const smooth = !reducedMotion();
+    heading = smooth ? top : undefined;
+    element.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
   }
 </script>
 
@@ -132,6 +140,7 @@
   {onpointermove}
   {onpointerleave}
   {onscroll}
+  {onscrollend}
   {onkeydown}
   {oncopy}
 >

@@ -363,6 +363,8 @@ test('at 1440x900 the page fills the viewport without scrolling, empty or with 5
 test('the help page still grows past the viewport and scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/help');
+  // the site renders in the browser (ssr = false): at `load` the page is still an empty shell, its content mounts later
+  await expect(page.getByRole('heading', { name: 'Nero Burning ROM' })).toBeAttached();
   expect(await pageScrolls(page)).toBe(true);
 });
 
