@@ -39,9 +39,26 @@ jobs:
           cache-dependency-path: "**/package-lock.json"
       - run: npm ci
       - run: npm run pre-deploy
-      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
+      - id: deploy
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: "${{ secrets.GITHUB_TOKEN }}"
           firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_CUEGENERATOR }}"
           projectId: cuegenerator
           target: cuegenerator-v3
+          # the CLI the action runs (default: latest); firebase-tools-pin.test.mjs keeps it at package-lock.json's
+          firebaseToolsVersion: 16.0.1
+      # fails the run when the preview channel's root or its /api (Hosting rewrite to the API function) doesn't answer
+      - name: Smoke test the preview
+        if: steps.deploy.outcome == 'success'
+        shell: bash
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.details_url }}
+        run: |
+          if [[ ! "$PREVIEW_URL" =~ ^https://cuegenerator-v3--[A-Za-z0-9-]+\.web\.app/?$ ]]; then
+            echo "::error::the deploy step gave no preview channel URL of the expected shape"
+            exit 1
+          fi
+          get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
+          "${get[@]}" -o /dev/null "${PREVIEW_URL%/}/"
+          "${get[@]}" "${PREVIEW_URL%/}/api/health" | jq -e '.ok == true'

@@ -12,7 +12,7 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint:root && npm run test:gates && npm run lint --workspaces --if-present",
     "lint:root": "prettier --check '*.{js,mjs,cjs,ts,mts,cts}' && eslint '*.{js,mjs,cjs,ts,mts,cts}'",
-    "test:gates": "node --test lint-gates.test.mjs claude-md-paths.test.mjs",
+    "test:gates": "node --test lint-gates.test.mjs claude-md-paths.test.mjs firebase-tools-pin.test.mjs",
     "lint:workflows": "pipx run zizmor==1.33.1 .github/workflows && go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12",
     "check": "npm run check --workspaces --if-present",
     "format": "prettier --write '*.{js,mjs,cjs,ts,mts,cts}' && npm run format --workspaces --if-present",
