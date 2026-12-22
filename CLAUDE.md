@@ -104,4 +104,5 @@ When a correction repeats a rule below that nothing enforces, enforce it in the 
 | Workflows: actions pinned by SHA, least permissions, no persisted credentials, no injection | `npm run lint:workflows` (zizmor, actionlint) |
 | One Node version, in `.nvmrc` | `node-version-file: .nvmrc` in both workflows |
 | Repo paths named here exist | `claude-md-paths.test.mjs` |
+| Keep the server's App Check status and plans out of this repo (it is public) | rule only (judgment): no check can tell a statement of the server's posture from a description of the client |
 | A change to what users get (the .cue, a GA4 hit, a saved document) is `feat:`/`fix:`, ships whole (one merge is one deploy: no half of a feature on `main`), and its sha is logged for the analytics experiment | rule only: the GA4 golden (`apps/svelte/tests/analytics.test.ts`) and the format catalog fail on the change, but no check can tell whether it is shipped whole or logged |
