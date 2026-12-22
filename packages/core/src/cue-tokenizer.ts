@@ -20,28 +20,42 @@ const keywords = new Set([
   'WAVE',
 ]);
 
-// a quoted value (quotes included), a run of whitespace, a word, or a quote left without its closing one:
-// every character falls in one of them, so the tokens of a line join back into the line
-const pieces = /"[^"]*"|\s+|[^\s"]+|"/g;
+// a run of whitespace, a word or a quote: every character falls in one of them
+const pieces = /\s+|[^\s"]+|"/g;
 
 const kindOf = (piece: string): CueTokenKind => {
-  if (piece.length > 1 && piece.startsWith('"')) return 'string';
   if (keywords.has(piece)) return 'keyword';
   if (/^\d+:\d{2}:\d{2}$/.test(piece)) return 'time';
   if (/^\d+$/.test(piece)) return 'number';
   return 'plain';
 };
 
-/** One line of a cue split into tokens to colour; joining their texts gives back the line exactly */
-export const tokenizeCueLine = (line: string): CueToken[] => {
-  const tokens: CueToken[] = [];
-  for (const [piece] of line.matchAll(pieces)) {
+const pushPieces = (tokens: CueToken[], text: string) => {
+  for (const [piece] of text.matchAll(pieces)) {
     const kind = kindOf(piece);
     const last = tokens[tokens.length - 1];
     // neighbouring plain pieces (a space and a stray word) make one token
     if (kind === 'plain' && last?.kind === 'plain') last.text += piece;
     else tokens.push({ kind, text: piece });
   }
+};
+
+/**
+ * One line of a cue split into tokens to colour; joining their texts gives back the line exactly.
+ * The quoted value runs from the line's first quote to its last: the global performer, title and file name
+ * keep the quotes they were typed with (PERFORMER "Guns "N" Roses"). A single quote on its own is plain.
+ */
+export const tokenizeCueLine = (line: string): CueToken[] => {
+  const tokens: CueToken[] = [];
+  const first = line.indexOf('"');
+  const last = line.lastIndexOf('"');
+  if (first === last) {
+    pushPieces(tokens, line);
+    return tokens;
+  }
+  pushPieces(tokens, line.slice(0, first));
+  tokens.push({ kind: 'string', text: line.slice(first, last + 1) });
+  pushPieces(tokens, line.slice(last + 1));
   return tokens;
 };
 

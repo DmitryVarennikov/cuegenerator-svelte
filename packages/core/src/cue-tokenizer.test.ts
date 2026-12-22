@@ -83,15 +83,71 @@ describe('tokenizeCueLine', () => {
     ]);
   });
 
-  it('leaves a quote without its closing one plain', () => {
-    // a global performer with a quote of its own: PERFORMER "a"b"
-    expect(kinds(tokenizeCueLine('PERFORMER "a"b"'))).toStrictEqual([
+  it('takes everything from the first quote to the last as one string', () => {
+    // a global performer typed with quotes of its own, on the header line and on a TRACK block
+    expect(kinds(tokenizeCueLine('PERFORMER "Guns "N" Roses"'))).toStrictEqual([
       ['keyword', 'PERFORMER'],
       ['plain', ' '],
-      ['string', '"a"'],
-      ['plain', 'b"'],
+      ['string', '"Guns "N" Roses"'],
     ]);
+    expect(kinds(tokenizeCueLine('    PERFORMER "Guns "N" Roses"'))).toStrictEqual([
+      ['plain', '    '],
+      ['keyword', 'PERFORMER'],
+      ['plain', ' '],
+      ['string', '"Guns "N" Roses"'],
+    ]);
+    // a keyword or a time inside a quoted title stays in the string
+    expect(kinds(tokenizeCueLine('TITLE "The "TRACK" 01:02:03 Album"'))).toStrictEqual([
+      ['keyword', 'TITLE'],
+      ['plain', ' '],
+      ['string', '"The "TRACK" 01:02:03 Album"'],
+    ]);
+    // what follows the last quote is tokenized again
+    expect(kinds(tokenizeCueLine('FILE "a "b" c.mp3" MP3'))).toStrictEqual([
+      ['keyword', 'FILE'],
+      ['plain', ' '],
+      ['string', '"a "b" c.mp3"'],
+      ['plain', ' '],
+      ['keyword', 'MP3'],
+    ]);
+  });
+
+  it('leaves a single quote without its closing one plain', () => {
     expect(kinds(tokenizeCueLine('"open'))).toStrictEqual([['plain', '"open']]);
+    expect(kinds(tokenizeCueLine('TITLE "open 01'))).toStrictEqual([
+      ['keyword', 'TITLE'],
+      ['plain', ' "open '],
+      ['number', '01'],
+    ]);
+  });
+
+  it('tokenizes a cue whose header values carry quotes, every line joining back', () => {
+    const cue = cueGeneratorFactory().create({
+      performer: 'Guns "N" Roses',
+      title: 'The "TRACK" 01:02:03 Album',
+      fileName: 'a "b" c.mp3',
+      fileType: 'MP3',
+      trackList: 'Song\nArtist - Other',
+      regionsList: '',
+    });
+    const lines = tokenizeCue(cue);
+    expect(lines.map((tokens) => tokens.map(({ text }) => text).join(''))).toStrictEqual(cue.split('\n'));
+    expect(lines.map((tokens) => tokens.filter(({ kind }) => kind === 'string').map(({ text }) => text))).toStrictEqual(
+      [
+        ['"Guns "N" Roses"'],
+        ['"The "TRACK" 01:02:03 Album"'],
+        ['"a "b" c.mp3"'],
+        [],
+        ['"Guns "N" Roses"'],
+        ['"Song"'],
+        [],
+        [],
+        ['"Artist"'],
+        ['"Other"'],
+        [],
+        [],
+      ]
+    );
   });
 
   it('leaves what is no time or number plain', () => {
