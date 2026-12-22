@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import type { CueState } from './types';
+import { toCueCount } from './counter';
 
 const browser = typeof window !== 'undefined';
 export const cueStore = writable<CueState | undefined>(undefined);
@@ -31,5 +32,19 @@ export function createCueHistoryStore(stackLimit = 10) {
 }
 export const cueHistoryStore = createCueHistoryStore();
 
-// undefined until a real count has loaded, and when none can be: the counter is not shown then
-export const apiCueCounterStore = writable<number | undefined>(undefined);
+/**
+ * The count of cues made: undefined until a real count has loaded, so the counter is not shown before. `set` takes
+ * what the API gave and ignores anything that is not a count (a failed call, a string, 0, a negative, a fraction), so
+ * the count shown stays as it is.
+ */
+export function createCueCounterStore() {
+  const { subscribe, set } = writable<number | undefined>(undefined);
+  return {
+    subscribe,
+    set: (value: unknown) => {
+      const count = toCueCount(value);
+      if (count !== undefined) set(count);
+    }
+  };
+}
+export const apiCueCounterStore = createCueCounterStore();

@@ -11,9 +11,8 @@
 
 <script lang="ts">
   onMount(async () => {
-    const counter = await apiService.getCounter();
-    // no count (the call failed): the counter stays hidden, unless a save has brought one meanwhile
-    if (counter !== undefined) apiCueCounterStore.set(counter);
+    // no count (the call failed) is ignored: the counter stays hidden, unless a save has brought one meanwhile
+    apiCueCounterStore.set(await apiService.getCounter());
   });
 </script>
 

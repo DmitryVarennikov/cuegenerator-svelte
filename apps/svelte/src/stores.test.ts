@@ -62,4 +62,22 @@ describe('apiCueCounterStore', () => {
     const { apiCueCounterStore } = await import('./stores');
     expect(get(apiCueCounterStore)).toBeUndefined();
   });
+  it('takes a count', async () => {
+    const { createCueCounterStore } = await import('./stores');
+    const store = createCueCounterStore();
+    store.set(42);
+    expect(get(store)).toBe(42);
+    store.set(43);
+    expect(get(store)).toBe(43);
+  });
+  it('ignores what is not a count, before and after one has loaded', async () => {
+    const { createCueCounterStore } = await import('./stores');
+    const store = createCueCounterStore();
+    const notCounts = [undefined, null, '48213', 0, -1, 1.5, NaN];
+    for (const value of notCounts) store.set(value);
+    expect(get(store)).toBeUndefined();
+    store.set(42);
+    for (const value of notCounts) store.set(value);
+    expect(get(store)).toBe(42);
+  });
 });
