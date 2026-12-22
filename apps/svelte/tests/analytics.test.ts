@@ -95,11 +95,8 @@ test('sends GA4 the same events and params', async ({ page, context }) => {
 
   await page.goto('/');
   await makeCueWithTimingWarning(page);
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
-  ]);
-  await page.locator('input[type=button]', { hasText: 'Load my prev Cue' }).click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
+  await page.getByRole('button', { name: 'Load my prev Cue' }).click();
   await expect(page.getByLabel('Title:')).toHaveValue('Outcast');
 
   // gtag batches the events and sends them some seconds later (on leaving the page it uses a beacon, which the

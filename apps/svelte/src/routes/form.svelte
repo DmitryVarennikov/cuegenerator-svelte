@@ -63,9 +63,9 @@
 
 <style>
   .container {
-    margin-top: 2em;
+    margin-top: 1.5rem;
     display: grid;
-    gap: 1em;
+    gap: 1.5rem;
     grid-template-columns: 1fr 1fr;
     height: 100%;
   }
@@ -75,31 +75,63 @@
   .panel-left {
     grid-template-columns: 100px 1fr;
     grid-template-rows: repeat(4, auto) 1fr auto;
+    row-gap: 0.5rem;
   }
   .panel-right {
     grid-template-rows: auto 1fr;
   }
+  /* labels support the fields: smaller and quieter, on the fields' first line */
+  label {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-label);
+    line-height: var(--control-height);
+  }
   input,
   select,
   textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    background-color: var(--color-surface);
+    color: var(--color-text-on-surface);
+    border: 1px solid var(--color-border-on-surface);
+    border-radius: var(--radius);
     resize: none;
-    background-color: #fff9e6;
-    border: 1px solid #000;
-    resize: none;
-    border-radius: 0.2em;
-    margin-bottom: 0.2em;
   }
   input,
   select {
-    height: 1.8em;
+    height: var(--control-height);
+    padding: 0 0.625rem;
+  }
+  select {
+    appearance: none;
+    padding-right: 2rem;
+    cursor: pointer;
+    /* a chevron in the ink colour, drawn by two gradients */
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-text-on-surface) 50%),
+      linear-gradient(135deg, var(--color-text-on-surface) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1rem) 50%,
+      calc(100% - 0.6875rem) 50%;
+    background-size: 0.3125rem 0.3125rem;
+    background-repeat: no-repeat;
+  }
+  textarea {
+    padding: 0.5rem 0.625rem;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-mono);
+    line-height: var(--line-height-mono);
   }
   #regionsList {
     height: 10em;
   }
   label sup {
-    font-size: 0.7em;
+    font-size: 0.75em;
+    line-height: 0;
+    margin-left: 0.125rem;
   }
-  /* the rows are 0.2em apart: a ring 1px off the field stays clear of the next one */
+  /* the rows are 0.5rem apart: a ring 1px off the field stays clear of the next one */
   select:focus-visible,
   textarea:focus-visible,
   input:focus-visible {
@@ -122,6 +154,10 @@
     }
     .panel-left {
       grid-template-columns: 100px minmax(0, 1fr);
+    }
+    /* 16px: iOS zooms into a field with smaller text on focus */
+    textarea {
+      font-size: var(--font-size-body);
     }
     #trackList {
       height: 12em;

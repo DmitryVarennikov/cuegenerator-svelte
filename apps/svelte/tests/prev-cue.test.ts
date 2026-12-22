@@ -6,8 +6,8 @@ async function stubNetwork(page: Page) {
   await page.route('**/api/counter', route => route.fulfill({ json: { counter: 42 } }));
 }
 
-const loadButton = (page: Page) => page.locator('input[type=button]', { hasText: 'Load my prev Cue' });
-const saveButton = (page: Page) => page.locator('input[type=button]', { hasText: 'Save Cue to file' });
+const loadButton = (page: Page) => page.getByRole('button', { name: 'Load my prev Cue' });
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save Cue to file' });
 
 async function expectSavedCue(page: Page) {
   await expect(page.getByLabel('Performer:')).toHaveValue('Kreator');

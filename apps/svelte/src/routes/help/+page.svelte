@@ -106,11 +106,12 @@
 
 <style>
   .container {
-    margin-top: 2em;
+    margin-top: 1.5rem;
     padding: 2em;
-    background-color: var(--primary-color);
-    border: 1px solid #000;
-    border-radius: 0.3em;
+    background-color: var(--color-surface);
+    color: var(--color-text-on-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
   }
 
   .table_of_contents {
@@ -118,22 +119,30 @@
     margin: 0;
     padding: 0;
   }
-  .table_of_contents li a {
-    color: var(--tertiary-color);
+  /* the page is cream here: links and the focus ring take the ink, as the accent would not show */
+  .container a {
+    color: var(--color-text-on-surface);
+    text-decoration-color: var(--color-border-on-surface);
   }
-  /* the page is cream here: the accent ring would not show */
+  .container a:hover {
+    text-decoration-color: currentColor;
+  }
   .container :global(:focus-visible) {
-    outline-color: var(--focus-ring-color-on-light);
+    outline-color: var(--color-focus-on-light);
   }
 
   h2 {
-    font-size: 22px;
-    color: var(--tertiary-color);
+    font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-strong);
+    line-height: 1.25;
+    color: var(--color-text-on-surface);
   }
 
   img {
-    margin: 10px 0;
-    border: 1px solid #000;
+    display: block;
+    margin: 0.75rem 0;
+    border: 1px solid var(--color-border-on-surface);
+    border-radius: var(--radius);
     /* never wider than the page: the width and height attributes keep the space and the aspect ratio */
     box-sizing: border-box;
     max-width: 100%;

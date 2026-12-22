@@ -54,32 +54,65 @@
   };
 </script>
 
-<input type="button" onclick={onSaveCueToFileClick} disabled={!cue} value="Save Cue to file" class="btn btn-save-cue" />
-<input
-  type="button"
-  onclick={onLoadPrevCueClick}
-  disabled={!prevCueState}
-  value="Load my prev Cue"
-  class="btn btn-load-cue"
-/>
+<button type="button" onclick={onSaveCueToFileClick} disabled={!cue} class="btn btn-primary btn-save-cue">
+  Save Cue to file
+</button>
+<button type="button" onclick={onLoadPrevCueClick} disabled={!prevCueState} class="btn btn-secondary btn-load-cue">
+  Load my prev Cue
+</button>
 <div class="clear"></div>
 
 <style>
   .btn {
     float: right;
-    padding: 0.4em 0.8em;
-    font-size: var(--font-size);
-    font-weight: bold;
-    border: 1px solid #000;
-    border-radius: 0.3em;
+    box-sizing: border-box;
+    height: var(--control-height);
+    padding: 0 1rem;
+    font-weight: var(--font-weight-strong);
+    line-height: 1;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-state) var(--ease-out),
+      border-color var(--duration-state) var(--ease-out),
+      color var(--duration-state) var(--ease-out),
+      transform var(--duration-state) var(--ease-out);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
   .clear {
     clear: both;
   }
-  .btn-save-cue {
-    background-color: var(--secondary-color);
+  /* the one primary action: mustard, ink text */
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    background-color: var(--color-accent-active);
+  }
+  /* secondary: quiet, a hairline on the page */
+  .btn-secondary {
+    background-color: transparent;
+    border-color: var(--color-border-strong);
+    color: var(--color-text);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-hover-wash);
+    border-color: var(--color-text-secondary);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    background-color: transparent;
+    border-color: var(--color-border);
+    color: var(--color-text-tertiary);
   }
   .btn-load-cue {
-    margin-right: 1em;
+    margin-right: 0.75rem;
   }
 </style>

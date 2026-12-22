@@ -99,10 +99,7 @@ test('a save whose answer has no valid count keeps the count shown', async ({ pa
     const answered = page.waitForResponse(
       res => res.request().method() === 'POST' && res.url().endsWith('/api/counter')
     );
-    await Promise.all([
-      page.waitForEvent('download'),
-      page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
-    ]);
+    await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
     await answered;
     await page.waitForTimeout(200);
     await expect(counter(page)).toHaveText('42 cues made');

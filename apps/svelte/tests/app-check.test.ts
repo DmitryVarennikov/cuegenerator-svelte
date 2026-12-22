@@ -93,10 +93,7 @@ async function save(page: Page) {
   await page.getByLabel('File name:').fill('outcast.mp3');
   await page.getByLabel('Tracklist:').fill('Forever\nPhobia');
   await page.getByLabel('Timings:').fill('00:00:00\n03:23:00');
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
-  ]);
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
   await expect(page.getByTestId('cues-counter')).toHaveText('43 cues made');
 }
 

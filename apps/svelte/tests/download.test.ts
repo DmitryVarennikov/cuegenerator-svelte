@@ -49,7 +49,7 @@ test('the download is the cue text, byte for byte, as a binary Blob whose URL is
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
+    page.getByRole('button', { name: 'Save Cue to file' }).click()
   ]);
 
   expect(download.suggestedFilename()).toBe('ace of spades.cue');
@@ -81,7 +81,7 @@ test('a cue without a file name downloads as Untitled.cue', async ({ page }) => 
   await page.getByLabel('Performer:').fill('Kreator');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
+    page.getByRole('button', { name: 'Save Cue to file' }).click()
   ]);
   expect(download.suggestedFilename()).toBe('Untitled.cue');
   const bytes = await readFile(await download.path());
