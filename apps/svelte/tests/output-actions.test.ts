@@ -252,6 +252,48 @@ test('the timing warning appears over the cue without moving it, rising in with 
   expect(await box(page, '#cue')).toEqual(before);
 });
 
+test("the timing warning never blocks the cue's scrollbars: the pointer reaches the cue through it", async ({
+  page
+}) => {
+  await page.goto('/');
+  // no timings, and a line too long for the box: the cue scrolls sideways, under the warning
+  const long = `${'A very long track title that does not fit '.repeat(6)}`;
+  await fillForm(page, Array.from({ length: 60 }, (_, i) => `${long} ${i}`).join('\n'));
+  const warning = page.getByTestId('timing-warning');
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveCSS('opacity', '1');
+  const cue = page.locator('#cue');
+  expect(await cue.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  const hits = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.id || el?.tagName.toLowerCase();
+      },
+      [x, y]
+    );
+  const w = await box(page, '[data-testid=timing-warning]');
+  const c = await box(page, '#cue');
+  // on the warning itself, away from its link, and along the box's bottom edge and right edge (the scrollbars)
+  expect(await hits(w.x + 4, w.y + w.height - 4)).toBe('cue');
+  expect(await hits(w.x + w.width / 2, w.y + 4)).toBe('cue');
+  expect(await hits(c.x + c.width / 2, c.y + c.height - 3)).toBe('cue');
+  expect(await hits(c.x + 12, c.y + c.height - 12)).toBe('cue');
+  expect(await hits(c.x + c.width - 3, c.y + c.height - 12)).toBe('cue');
+  // the link stays clickable
+  const link = await box(page, '[data-testid=timing-warning] a');
+  expect(await hits(link.x + link.width / 2, link.y + link.height / 2)).toBe('a');
+
+  // and the warning keeps clear of the scrollbars' gutters
+  const inner = await cue.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return { right: r.left + el.clientLeft + el.clientWidth, bottom: r.top + el.clientTop + el.clientHeight };
+  });
+  expect(w.x + w.width).toBeLessThanOrEqual(inner.right);
+  expect(w.y + w.height).toBeLessThanOrEqual(inner.bottom);
+});
+
 test('no entrance motion under prefers-reduced-motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

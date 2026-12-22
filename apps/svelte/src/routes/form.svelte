@@ -42,6 +42,31 @@
   // the timing warning floats over the bottom of the cue: the cue's box stays put, and its text gets that much more
   // room at the bottom, so its last lines can still be scrolled clear of the warning
   let warningHeight = $state(0);
+  // ...and it keeps clear of the cue's scrollbars: inset by their gutters, which come and go with the cue's length,
+  // its longest line and the box's size (0 with overlay scrollbars, where the slot lets the pointer through instead)
+  let cueBox: HTMLTextAreaElement | undefined = $state();
+  let gutter = $state({ right: 0, bottom: 0 });
+  const measureGutter = (box: HTMLTextAreaElement) => {
+    const style = getComputedStyle(box);
+    const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const right = Math.max(0, box.offsetWidth - box.clientWidth - borderX);
+    const bottom = Math.max(0, box.offsetHeight - box.clientHeight - borderY);
+    if (right !== gutter.right || bottom !== gutter.bottom) gutter = { right, bottom };
+  };
+  $effect(() => {
+    if (!cueBox) return;
+    const box = cueBox;
+    const observer = new ResizeObserver(() => measureGutter(box));
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
+  // the scrollbars also change with the cue and the room left for the warning
+  $effect(() => {
+    void cue;
+    void warningHeight;
+    if (cueBox) measureGutter(cueBox);
+  });
 </script>
 
 <div class="container">
@@ -95,6 +120,7 @@
     <div class="output-body">
       <textarea
         id="cue"
+        bind:this={cueBox}
         readonly
         wrap="off"
         value={cue}
@@ -107,7 +133,12 @@
           <pre aria-hidden="true">{exampleCue}</pre>
         </div>
       {/if}
-      <div class="warning-slot" bind:clientHeight={warningHeight}>
+      <div
+        class="warning-slot"
+        bind:clientHeight={warningHeight}
+        style:right={`calc(0.5rem + ${gutter.right}px)`}
+        style:bottom={`calc(0.5rem + ${gutter.bottom}px)`}
+      >
         <TimingWarning
           timingWarning={diagnostics?.timingWarning ?? 'none'}
           durationsConverted={diagnostics?.durationsConverted ?? false}
@@ -253,11 +284,14 @@
     line-height: var(--line-height-mono);
     opacity: 0.55;
   }
+  /* inset by the scrollbars' gutters (set inline); the pointer goes through to the cue but on the warning's link, so
+     the cue still scrolls, by wheel or by dragging, under the warning */
   .warning-slot {
     position: absolute;
     right: 0.5rem;
     bottom: 0.5rem;
     left: 0.5rem;
+    pointer-events: none;
   }
   /* one column on narrow screens: the form first, the cue after it; the page scrolls */
   @media (max-width: 760px) {

@@ -61,8 +61,10 @@
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-warning);
   }
+  /* the one interactive part: the slot it floats in lets the pointer through to the cue (form.svelte) */
   .warning a {
     font-weight: var(--font-weight-strong);
+    pointer-events: auto;
   }
   .notice {
     color: var(--color-text-secondary);
