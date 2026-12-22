@@ -183,12 +183,35 @@ test('when the clipboard refuses, Copy says so and saves nothing', async ({ page
   await page.goto('/');
   await fillForm(page);
   await copyButton(page).click();
-  await expect(copyStatus(page)).toHaveText('Couldn’t copy — select the text and copy it');
+  await expect(copyStatus(page)).toHaveText('Couldn’t copy. Select the text instead.');
   await page.waitForTimeout(500);
   expect(posts).toHaveLength(0);
   // no last cue was kept, and the counter did not move
   await expect(restoreButton(page)).toBeDisabled();
   await expect(page.getByTestId('cues-counter')).toHaveText('42 cues made');
+});
+
+test('at 800x900 (two narrow columns) the copy failure stays on one line inside the header', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await refuseClipboard(page);
+  await page.goto('/');
+  await fillForm(page);
+  const headerBefore = await box(page, '.output-header');
+  const cueBefore = await box(page, '#cue');
+  await copyButton(page).click();
+  const text = page.locator('.status-text');
+  await expect(text).toHaveText('Couldn’t copy. Select the text instead.');
+  // the whole text for the live region and on hover, however much of it fits
+  await expect(text).toHaveAttribute('title', 'Couldn’t copy. Select the text instead.');
+
+  const header = await box(page, '.output-header');
+  const status = await box(page, '.status-text');
+  expect(header).toEqual(headerBefore);
+  expect(await box(page, '#cue')).toEqual(cueBefore);
+  expect(status.y).toBeGreaterThanOrEqual(header.y);
+  expect(status.y + status.height).toBeLessThanOrEqual(header.y + header.height);
+  expect(status.x).toBeGreaterThanOrEqual(header.x);
+  expect(status.x + status.width).toBeLessThanOrEqual((await box(page, '.btn-copy-cue')).x);
 });
 
 test('without the Clipboard API (an insecure context), Copy says so and saves nothing', async ({ page }) => {

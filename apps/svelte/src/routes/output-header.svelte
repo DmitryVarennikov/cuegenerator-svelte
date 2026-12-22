@@ -21,6 +21,7 @@
   const revokeObjectUrlAfterMs = 40_000;
   const copiedShownMs = 2_000;
   const copyFailedShownMs = 6_000;
+  const copyStatusText = { copied: 'Copied', failed: 'Couldn’t copy. Select the text instead.' } as const;
 </script>
 
 <script lang="ts">
@@ -78,8 +79,8 @@
     <p class="status" aria-live="polite" data-testid="copy-status">
       {#if copyStatus}
         {#key shown}
-          <span class={['status-text', { failed: copyStatus === 'failed' }]}>
-            {copyStatus === 'copied' ? 'Copied' : 'Couldn’t copy — select the text and copy it'}
+          <span class={['status-text', { failed: copyStatus === 'failed' }]} title={copyStatusText[copyStatus]}>
+            {copyStatusText[copyStatus]}
           </span>
         {/key}
       {/if}
@@ -112,6 +113,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
   }
   .meta > p {
@@ -131,13 +133,21 @@
   .summary.hidden {
     opacity: 0;
   }
+  /* one line, never taller than the header: where the meta is narrow (two columns at ~800px), the status ends in an
+     ellipsis; the live region still announces it whole, and its title shows it whole */
   .status {
     justify-self: end;
+    max-width: 100%;
     text-align: right;
     color: var(--color-text);
   }
   .status-text {
     display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     animation: enter var(--duration-enter) var(--ease-enter) both;
   }
   .status-text.failed {
@@ -213,6 +223,10 @@
     .status {
       justify-self: start;
       text-align: left;
+    }
+    /* a line of its own, two lines tall: the status may wrap there */
+    .status-text {
+      white-space: normal;
     }
   }
 </style>
