@@ -1,0 +1,23 @@
+### a dash before the hyphen, the start time between them
+tracklist:
+  | 01 — 05:00 Artist - Title
+  | Side A — 06:00 Artist - Title
+  | #1 — 07:00 Artist - Title
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "— Artist"
+  |     TITLE "Title"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 05:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Side A — Artist"
+  |     TITLE "Title"
+  |     INDEX 01 06:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "#1 — Artist"
+  |     TITLE "Title"
+  |     INDEX 01 07:00:00

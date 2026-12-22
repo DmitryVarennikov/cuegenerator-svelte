@@ -1,0 +1,28 @@
+### lengths under a filled Timings box that starts with a blank line
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+timings:
+  | 
+  | 00:00:00
+  | 03:30:00
+  | 07:40:00
+diagnostics: {"timingWarning":"backwards","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 03:30:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 02:05:00

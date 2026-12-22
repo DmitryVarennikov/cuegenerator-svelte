@@ -1,0 +1,17 @@
+### a time inside the title
+tracklist:
+  | Artist - Live At The 9:30 Club
+  | Artist – Title 2:00 AM Mix
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Live At The 9:30 Club"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 2:00 AM Mix"
+  |     INDEX 01 00:00:00

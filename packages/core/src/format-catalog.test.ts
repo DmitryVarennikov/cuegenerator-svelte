@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { cueGeneratorFactory } from './index';
 
-// The golden master of every tracklist format the site reads: each entry's input, diagnostics and whole .cue, in
-// __golden__/format-catalog.txt. A parser change that changes any output fails here, including formats its author never
-// looked at. When the change is intended, run `npx vitest run src/format-catalog.test.ts -u` in packages/core, read the
-// diff entry by entry and commit the new file with the change (CI never writes it). Add an entry for every new format.
+// The golden master of every tracklist format the site reads: one test and one file per format, with its input,
+// diagnostics and whole .cue, in __golden__/format-catalog/<format>.txt. A parser change that changes any output fails
+// the test named after that format, including formats its author never looked at. When a change is intended, update
+// only the formats it means to change: `npx vitest run src/format-catalog.test.ts -u -t '<format>'` in packages/core,
+// read each file's diff and commit them with the change (CI never writes them). Add an entry for every new format.
 // Synthetic inputs only: this repo is public, never paste a real saved cue here.
 type Entry = { name: string; trackList: string; timings?: string };
 
@@ -80,6 +83,16 @@ const catalog: Entry[] = [
     timings: 'Marker 01\t0:00.000\nMarker 02\t3:09.623',
   },
   { name: 'Timings box: Sound Forge', trackList: 'A - One\nB - Two', timings: '00:00:00.00\n00:03:09,46' },
+  // Winamp / Nero: mm:ss.ff and mm(m):ss:ff, minutes past 99 included; the 3-digit minutes would read as h:mm:ss
+  // frames ("20:10:01") if the raw-cue `standard` parser ran before winampNero (Parser.regionsListParsers order)
+  { name: 'Timings box: Winamp/Nero mm:ss.ff', trackList: 'A - One\nB - Two', timings: '00:00.00\n03:09.46' },
+  {
+    name: 'Timings box: Winamp/Nero mmm:ss:ff past 99 minutes',
+    trackList: 'A - One\nB - Two\nC - Three',
+    timings: '000:00:00\n003:09:46\n120:10:01',
+  },
+  // raw cue timings with a 1-digit minute, which winampNero (2 or 3 digits) does not read
+  { name: 'Timings box: raw cue m:ss:ff', trackList: 'A - One\nB - Two', timings: '0:00:00\n3:09:46' },
   {
     name: 'Timings box: Audacity labels',
     trackList: 'A - One\nB - Two',
@@ -110,8 +123,23 @@ const render = ({ name, trackList, timings = '' }: Entry): string => {
   );
 };
 
+// the golden file of an entry: its name in lower case, every run of other characters a hyphen
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const goldenDir = join(import.meta.dirname, '__golden__', 'format-catalog');
+
 describe('format catalog', () => {
-  it('gives the same diagnostics and .cue for every format as the golden master', async () => {
-    await expect(catalog.map(render).join('\n')).toMatchFileSnapshot('./__golden__/format-catalog.txt');
+  it.each(catalog)('$name', async (entry) => {
+    await expect(render(entry)).toMatchFileSnapshot(join(goldenDir, `${slug(entry.name)}.txt`));
+  });
+
+  // a renamed or removed entry would otherwise leave its old golden file behind, checked by nothing
+  it('has one golden file per entry, and no other', () => {
+    const expected = catalog.map((entry) => `${slug(entry.name)}.txt`);
+    expect(new Set(expected).size).toBe(expected.length);
+    expect(readdirSync(goldenDir).sort()).toEqual([...expected].sort());
   });
 });

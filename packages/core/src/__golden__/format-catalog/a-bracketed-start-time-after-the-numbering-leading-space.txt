@@ -1,0 +1,22 @@
+### a bracketed start time after the numbering (leading space)
+tracklist:
+  | 01. [00:00] Song
+  | 02. [18:02] Artist - Title
+  | 03. (25:00) Artist - Title
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 18:02:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 25:00:00

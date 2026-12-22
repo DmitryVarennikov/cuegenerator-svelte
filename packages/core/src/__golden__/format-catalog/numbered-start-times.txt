@@ -1,0 +1,17 @@
+### numbered start times
+tracklist:
+  | 01. 00:00 Artist A - Title A
+  | 02. 04:30 Artist B - Title B
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist A"
+  |     TITLE "Title A"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist B"
+  |     TITLE "Title B"
+  |     INDEX 01 04:30:00

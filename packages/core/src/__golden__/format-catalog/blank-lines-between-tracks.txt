@@ -1,0 +1,20 @@
+### blank lines between tracks
+tracklist:
+  | 00:00 One
+  | 
+  |    
+  | 03:00 Two
+  | 
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Two"
+  |     INDEX 01 03:00:00

@@ -1,0 +1,18 @@
+### CRLF line endings
+tracklist:
+  | 00:00 A - One\r
+  | 03:30 B - Two\r
+  | 
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:30:00

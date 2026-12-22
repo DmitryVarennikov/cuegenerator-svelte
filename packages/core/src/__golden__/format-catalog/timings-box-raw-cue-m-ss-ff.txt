@@ -1,0 +1,20 @@
+### Timings box: raw cue m:ss:ff
+tracklist:
+  | A - One
+  | B - Two
+timings:
+  | 0:00:00
+  | 3:09:46
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:09:46
