@@ -1,0 +1,680 @@
+### start times at the line start
+tracklist:
+  | 0:00 Intro
+  | 3:45 Song
+  | 1:02:03 Long One
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Intro"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song"
+  |     INDEX 01 03:45:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Long One"
+  |     INDEX 01 62:03:00
+
+### numbered start times
+tracklist:
+  | 01. 00:00 Artist A - Title A
+  | 02. 04:30 Artist B - Title B
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist A"
+  |     TITLE "Title A"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist B"
+  |     TITLE "Title B"
+  |     INDEX 01 04:30:00
+
+### bracketed start times
+tracklist:
+  | [00:00] A - One
+  | [04:12] B - Two
+  | [08:55] C - Three
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:12:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 08:55:00
+
+### a bracketed start time after the numbering (leading space)
+tracklist:
+  | 01. [00:00] Song
+  | 02. [18:02] Artist - Title
+  | 03. (25:00) Artist - Title
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 18:02:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 25:00:00
+
+### a start time at the end
+tracklist:
+  | Wolfbrigade - Living In Vain 0:00
+  | Artist - Title 3:30
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Wolfbrigade"
+  |     TITLE "Living In Vain"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title"
+  |     INDEX 01 03:30:00
+
+### bracketed times at the end starting at 0:00
+tracklist:
+  | A - Song [00:00]
+  | B - Song [04:12]
+  | C - Song [08:55]
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Song"
+  |     INDEX 01 04:12:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Song"
+  |     INDEX 01 08:55:00
+
+### bracketed h:mm:ss at the end starting at 0:00
+tracklist:
+  | A [0:00:00]
+  | B [0:45:10]
+  | C [1:30:00]
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "A"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "B"
+  |     INDEX 01 45:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "C"
+  |     INDEX 01 90:00:00
+
+### time ranges
+tracklist:
+  | Intro 0:00 - 4:38
+  | Song Two 4:38 - 9:10
+  | Song Three 9:10 - 13:02
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Intro"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song Two"
+  |     INDEX 01 04:38:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Song Three"
+  |     INDEX 01 09:10:00
+
+### a bullet or label before the start time, a length at the end
+tracklist:
+  | - 00:00 Song (4:38)
+  | #1 00:00 Song 4:38
+  | Track 1 00:00 Song (4:38)
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "- Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "#1 Song"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Track 1 Song"
+  |     INDEX 01 00:00:00
+
+### a dash before the hyphen, the start time between them
+tracklist:
+  | 01 — 05:00 Artist - Title
+  | Side A — 06:00 Artist - Title
+  | #1 — 07:00 Artist - Title
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "— Artist"
+  |     TITLE "Title"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 05:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Side A — Artist"
+  |     TITLE "Title"
+  |     INDEX 01 06:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "#1 — Artist"
+  |     TITLE "Title"
+  |     INDEX 01 07:00:00
+
+### en dash and horizontal bar numbered lists
+tracklist:
+  | 01 – 00:00 Artist A – Title A
+  | 02 ― 04:30 Artist B ― Title B
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist A"
+  |     TITLE "Title A"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist B"
+  |     TITLE "Title B"
+  |     INDEX 01 04:30:00
+
+### a time inside the title
+tracklist:
+  | Artist - Live At The 9:30 Club
+  | Artist – Title 2:00 AM Mix
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Live At The 9:30 Club"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 2:00 AM Mix"
+  |     INDEX 01 00:00:00
+
+### Discogs-style lengths (increasing, bracketed)
+tracklist:
+  | 1. Artist - One (3:45)
+  | 2. Artist - Two (4:10)
+  | 3. Artist - Three (2:50)
+diagnostics: {"timingWarning":"none","durationsConverted":true,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Two"
+  |     INDEX 01 03:45:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Three"
+  |     INDEX 01 07:55:00
+
+### lengths that go backwards
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+diagnostics: {"timingWarning":"none","durationsConverted":true,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:30:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 07:40:00
+
+### lengths under a Timings box
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+timings:
+  | 00:00:00
+  | 03:30:00
+  | 07:40:00
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:30:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 07:40:00
+
+### lengths under a filled Timings box that starts with a blank line
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+timings:
+  | 
+  | 00:00:00
+  | 03:30:00
+  | 07:40:00
+diagnostics: {"timingWarning":"backwards","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 03:30:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 02:05:00
+
+### lengths under a filled Timings box that starts with a header
+tracklist:
+  | A - One 3:30
+  | B - Two 4:10
+  | C - Three 2:05
+timings:
+  | Name	Start
+  | 00:00:00
+  | 03:30:00
+  | 07:40:00
+diagnostics: {"timingWarning":"backwards","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 03:30:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 02:05:00
+
+### a zero-padded list into 10+
+tracklist:
+  | 01 Artist 1 - Title
+  | 02 Artist 2 - Title
+  | 03 Artist 3 - Title
+  | 04 Artist 4 - Title
+  | 05 Artist 5 - Title
+  | 06 Artist 6 - Title
+  | 07 Artist 7 - Title
+  | 08 Artist 8 - Title
+  | 09 Artist 9 - Title
+  | 10 Artist 10 - Title
+  | 11 Artist 11 - Title
+  | 12 Artist 12 - Title
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist 1"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist 2"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist 3"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 04 AUDIO
+  |     PERFORMER "Artist 4"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 05 AUDIO
+  |     PERFORMER "Artist 5"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 06 AUDIO
+  |     PERFORMER "Artist 6"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 07 AUDIO
+  |     PERFORMER "Artist 7"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 08 AUDIO
+  |     PERFORMER "Artist 8"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 09 AUDIO
+  |     PERFORMER "Artist 9"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 10 AUDIO
+  |     PERFORMER "Artist 10"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 11 AUDIO
+  |     PERFORMER "Artist 11"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+  |   TRACK 12 AUDIO
+  |     PERFORMER "Artist 12"
+  |     TITLE "Title"
+  |     INDEX 01 00:00:00
+
+### an unpadded list into 10+
+tracklist:
+  | 1. Artist - Title 1
+  | 2. Artist - Title 2
+  | 3. Artist - Title 3
+  | 4. Artist - Title 4
+  | 5. Artist - Title 5
+  | 6. Artist - Title 6
+  | 7. Artist - Title 7
+  | 8. Artist - Title 8
+  | 9. Artist - Title 9
+  | 10. Artist - Title 10
+  | 11. Artist - Title 11
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 1"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 2"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 3"
+  |     INDEX 01 00:00:00
+  |   TRACK 04 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 4"
+  |     INDEX 01 00:00:00
+  |   TRACK 05 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 5"
+  |     INDEX 01 00:00:00
+  |   TRACK 06 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 6"
+  |     INDEX 01 00:00:00
+  |   TRACK 07 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 7"
+  |     INDEX 01 00:00:00
+  |   TRACK 08 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 8"
+  |     INDEX 01 00:00:00
+  |   TRACK 09 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 9"
+  |     INDEX 01 00:00:00
+  |   TRACK 10 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 10"
+  |     INDEX 01 00:00:00
+  |   TRACK 11 AUDIO
+  |     PERFORMER "Artist"
+  |     TITLE "Title 11"
+  |     INDEX 01 00:00:00
+
+### performers that start with a number
+tracklist:
+  | 50 Cent - In Da Club
+  | 21 Savage - X
+  | Eminem - Y
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "50 Cent"
+  |     TITLE "In Da Club"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "21 Savage"
+  |     TITLE "X"
+  |     INDEX 01 00:00:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "Eminem"
+  |     TITLE "Y"
+  |     INDEX 01 00:00:00
+
+### "50 Cent" in a zero-padded list
+tracklist:
+  | 01 A - X
+  | 02 50 Cent - Y
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "X"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "50 Cent"
+  |     TITLE "Y"
+  |     INDEX 01 00:00:00
+
+### Timings box: Adobe Audition markers
+tracklist:
+  | A - One
+  | B - Two
+timings:
+  | Marker 01	0:00.000
+  | Marker 02	3:09.623
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:09:46
+
+### Timings box: Sound Forge
+tracklist:
+  | A - One
+  | B - Two
+timings:
+  | 00:00:00.00
+  | 00:03:09,46
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:09:46
+
+### Timings box: Audacity labels
+tracklist:
+  | A - One
+  | B - Two
+timings:
+  | 0.000000	0.000000	One
+  | 189.623000
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"timingsBox"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:09:46
+
+### no times at all
+tracklist:
+  | A - One
+  | B - Two
+diagnostics: {"timingWarning":"missing","durationsConverted":false,"timingsSource":"none"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 00:00:00
+
+### CRLF line endings
+tracklist:
+  | 00:00 A - One\r
+  | 03:30 B - Two\r
+  | 
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 03:30:00
+
+### blank lines between tracks
+tracklist:
+  | 00:00 One
+  | 
+  |    
+  | 03:00 Two
+  | 
+diagnostics: {"timingWarning":"none","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "Global Artist"
+  |     TITLE "Two"
+  |     INDEX 01 03:00:00
