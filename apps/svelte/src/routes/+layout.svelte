@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import '../fonts.css';
+  import '../app.css';
   import Header from './header.svelte';
 
   let { children }: { children: Snippet } = $props();
@@ -15,32 +17,6 @@
 </div>
 
 <style>
-  :root {
-    --font-size: 17px;
-    --primary-color: #fff9e6;
-    --secondary-color: #fcdf79;
-    --tertiary-color: #4d4d4d;
-    /* the keyboard focus ring: the accent on the dark page (6.4:1 to --tertiary-color) */
-    --focus-ring-color: var(--secondary-color);
-    /* where the ring sits on a light background (cream or the accent) */
-    --focus-ring-color-on-light: #000;
-  }
-  :global(body) {
-    margin: 0;
-    padding: 0;
-    background-color: var(--tertiary-color);
-    color: var(--primary-color);
-    font-family: 'Trebuchet MS', Arial, Tahoma;
-    font-size: var(--font-size);
-  }
-  :global(a) {
-    color: var(--secondary-color);
-  }
-  /* every link and control shows where the keyboard is; a light background sets --focus-ring-color-on-light instead */
-  :global(:focus-visible) {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
-  }
   .container {
     margin: auto;
     margin-top: 2em;

@@ -46,24 +46,23 @@
 
 <style>
   p {
-    margin: 0 0 0.4em;
-    padding: 0.4em 0.6em;
-    font-size: 0.85em;
-    border-radius: 0.2em;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: var(--font-size-small);
+    border-radius: var(--radius);
   }
+  /* a warning, not an action: its own amber edge on a warm surface, so the mustard stays for actions and links */
   .warning {
-    color: var(--tertiary-color);
-    background-color: var(--secondary-color);
-    border: 1px solid #000;
+    color: var(--color-text);
+    background-color: var(--color-warning-surface);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-warning);
   }
   .warning a {
-    color: var(--tertiary-color);
-    font-weight: bold;
-  }
-  .warning a:focus-visible {
-    outline-color: var(--focus-ring-color-on-light);
+    font-weight: var(--font-weight-strong);
   }
   .notice {
-    border: 1px solid var(--secondary-color);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border);
   }
 </style>

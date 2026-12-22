@@ -35,7 +35,11 @@ const focusRing = (page: Page): Promise<Ring> =>
       }
     }
     const name =
-      el.id || (el as HTMLInputElement).value || el.querySelector('img')?.alt || el.textContent?.trim() || el.tagName;
+      el.id ||
+      (el as HTMLInputElement).value ||
+      el.querySelector('svg title')?.textContent ||
+      el.textContent?.trim() ||
+      el.tagName;
     return {
       name,
       outlineStyle: style.outlineStyle,
@@ -90,16 +94,13 @@ test('every control and link of the form page shows a focus ring of at least 3:1
   await page.goto('/');
   await fillForm(page);
   // a saved cue enables "Load my prev Cue", so it is in the tab order too
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('input[type=button]', { hasText: 'Save Cue to file' }).click()
-  ]);
-  await expect(page.locator('input[type=button]', { hasText: 'Load my prev Cue' })).toBeEnabled();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Cue to file' }).click()]);
+  await expect(page.getByRole('button', { name: 'Load my prev Cue' })).toBeEnabled();
 
   const names = await tabThrough(page);
   expect(names).toEqual(
     expect.arrayContaining([
-      'Cuegenerator logo',
+      'Cuegenerator',
       'Feedback',
       'Save Cue to file',
       'Load my prev Cue',
@@ -132,7 +133,7 @@ test('every link of the help page shows a focus ring of at least 3:1 on keyboard
   const names = await tabThrough(page);
   expect(names).toEqual(
     expect.arrayContaining([
-      'Cuegenerator logo',
+      'Cuegenerator',
       'Feedback',
       'Adobe Audition',
       'Audacity',
@@ -197,11 +198,11 @@ for (const width of [360, 390, 760]) {
 
     // nothing sticks out of the viewport: header, buttons, fields, cue
     for (const selector of [
-      'img[alt="Cuegenerator logo"]',
+      'header .logo svg',
       '[data-testid=cues-counter]',
       'a:text-is("Feedback")',
-      'input[value="Save Cue to file"]',
-      'input[value="Load my prev Cue"]',
+      'button:text-is("Save Cue to file")',
+      'button:text-is("Load my prev Cue")',
       '#performer',
       '#regionsList',
       '#cue'

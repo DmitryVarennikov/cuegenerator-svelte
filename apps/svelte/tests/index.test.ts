@@ -20,11 +20,11 @@ test('the help page has the Feedback link too', async ({ page }) => {
 });
 test('save cue to file button is disabled', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('input[type=button]', { hasText: 'Save Cue to file' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save Cue to file' })).toBeDisabled();
 });
 test('save cue to file button is enabled and disabled again', async ({ page }) => {
   await page.goto('/');
-  const saveCueToFileBtn = page.locator('input[type=button]', { hasText: 'Save Cue to file' });
+  const saveCueToFileBtn = page.getByRole('button', { name: 'Save Cue to file' });
 
   await page.getByLabel('Performer:').type('performer');
   await expect(saveCueToFileBtn).toBeEnabled();
@@ -35,7 +35,7 @@ test('save cue to file button is enabled and disabled again', async ({ page }) =
 });
 test('Load my prev Cue button is disabled when there is no previous cue in the local storage', async ({ page }) => {
   await page.goto('/');
-  const btnLocator = page.locator('input[type=button]', { hasText: 'Load my prev Cue' });
+  const btnLocator = page.getByRole('button', { name: 'Load my prev Cue' });
   await expect(btnLocator).toBeDisabled();
 
   // ???
