@@ -215,6 +215,19 @@
     align-items: center;
     min-height: var(--control-height);
   }
+  /* the columns are as wide as each other: where the cue's header is too narrow for its copy status beside the actions
+     (output-header.svelte, the same 31rem), it adds a line under them; the toolbar keeps the same room under its row,
+     so the fields still start level with the cue */
+  .panel-left {
+    container-type: inline-size;
+  }
+  @media (min-width: 761px) {
+    @container (width < 31rem) {
+      .toolbar {
+        padding-bottom: calc(0.25rem + 1.25 * var(--font-size-small));
+      }
+    }
+  }
   .panel-right {
     grid-template-rows: auto minmax(0, 1fr);
   }
