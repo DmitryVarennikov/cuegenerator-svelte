@@ -139,7 +139,7 @@ jobs:
   # Fails the run when the site is not served as it should be. A job of its own: it runs a script, which a job that can
   # get Google credentials may not (deploy-workflows.test.mjs).
   smoke:
-    needs: preview
+    needs: [test, preview]
     runs-on: ubuntu-latest
     # five of these are the most the script waits for the release to reach every edge
     timeout-minutes: 10
@@ -149,6 +149,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: ./scripts/smoke.sh "$PREVIEW_URL"
+      # the tested build that was deployed: the script compares the site with it
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.test.outputs.site-artifact-id }}
+          path: build
+      - run: ./scripts/smoke.sh "$PREVIEW_URL" build
         env:
           PREVIEW_URL: ${{ needs.preview.outputs.url }}
