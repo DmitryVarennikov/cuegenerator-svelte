@@ -82,4 +82,15 @@ jobs:
         run: |
           get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
           "${get[@]}" -o /dev/null https://cuegenerator.net/
+          # the pages are revalidated on every load, so a release reaches a browser that has the old ones; a missing
+          # build file is a 404, not the page under that file's address (both from firebase.json)
+          for page in / /help; do
+            "${get[@]}" -o /dev/null -D - "https://cuegenerator.net$page" | grep -i '^cache-control:.*no-cache'
+          done
+          missing=$(curl -sS --max-time 10 -o /dev/null -D - "https://cuegenerator.net/_app/immutable/missing.js")
+          grep -E '^HTTP/[0-9.]+ 404' <<<"$missing"
+          # the 404 itself must not be kept for the year a real file there is
+          if grep -i '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
           "${get[@]}" https://cuegenerator.net/api/health | jq -e '.ok == true'
+          # the API's own header, not one of firebase.json's: a rule there replaces what the function sends
+          "${get[@]}" -o /dev/null -D - "https://cuegenerator.net/api/health" | grep -i '^cache-control:.*no-store'

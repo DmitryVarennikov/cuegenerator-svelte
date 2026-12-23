@@ -19,6 +19,10 @@
 //   no service account key.
 // - firebase.json's Hosting config has no predeploy or postdeploy hook (the deploy job would run it) and a public dir
 //   below the repo root, where google-github-actions/auth writes its credentials file (gha-creds-*.json).
+// - Every job has `timeout-minutes`: GitHub's default is six hours, and a hung job holds the queue of live deploys.
+// - firebase.json serves the pages `no-cache` (Hosting's default keeps them an hour, past a release that removed their
+//   build files) and leaves /_app/ out of the rewrite to index.html, so a missing build file is a 404 and not the page,
+//   kept for a year under that file's address.
 // The workflows are read as text, so their layout is fixed, and anything else fails: `jobs:` is the last top-level
 // key, a block whose jobs sit at two spaces with bare ids, and there are no YAML anchors (an alias could carry
 // id-token into a job that never names it). Only full-line comments are skipped: a trailing comment counts as code.
@@ -175,16 +179,52 @@ export function hostingProblems(firebaseJson) {
   });
 }
 
+/** The jobs with no time limit of their own. */
+export const unboundedJobs = workflow =>
+  Object.entries(splitJobs(workflow).jobs)
+    .filter(([, job]) => !/^ {4}timeout-minutes: \d+\s*(?:#.*)?$/m.test(code(job)))
+    .map(([id]) => id);
+
+// The pages, and the one Hosting answers a missing file with: without its own rule that 404 goes out under the hashed
+// files' header, and a browser keeps it for a year. Not one rule for everything else: it would replace the
+// Cache-Control the API function sends.
+const revalidated = ['/', '/help', '/404*'];
+
+/** What firebase.json's Hosting config lets a browser keep too long; empty when nothing. */
+export function cacheProblems(firebaseJson) {
+  const problems = [];
+  for (const site of [firebaseJson.hosting].flat()) {
+    const cacheControl = source =>
+      site.headers?.find(h => h.source === source)?.headers.find(({ key }) => key.toLowerCase() === 'cache-control')
+        ?.value ?? '';
+    for (const page of revalidated) {
+      if (!cacheControl(page).includes('no-cache')) problems.push(`${page}: not served no-cache`);
+    }
+    if (site.headers?.some(({ source }) => source.startsWith('!'))) {
+      problems.push("a header rule for all but some paths: it replaces the API's own headers");
+    }
+    if (site.rewrites?.some(({ source, destination }) => destination && source !== '!/_app/**')) {
+      problems.push('a rewrite answers a missing build file with a page: its source must be !/_app/**');
+    }
+  }
+  return problems;
+}
+
 const workflows = readdirSync(workflowsDir).filter(name => /\.ya?ml$/.test(name));
 const read = name => readFileSync(join(workflowsDir, name), 'utf8');
 
 for (const name of workflows) {
   test(`${name}: lockfile CLI only, nothing else in an OIDC job`, () =>
     assert.deepEqual(workflowProblems(read(name)), []));
+  test(`${name}: every job has timeout-minutes`, () => assert.deepEqual(unboundedJobs(read(name)), []));
 }
 
 test('firebase.json: no deploy hooks, public dir below the root', () => {
   assert.deepEqual(hostingProblems(JSON.parse(readFileSync(join(root, 'firebase.json'), 'utf8'))), []);
+});
+
+test('firebase.json: pages revalidated, a missing build file is a 404', () => {
+  assert.deepEqual(cacheProblems(JSON.parse(readFileSync(join(root, 'firebase.json'), 'utf8'))), []);
 });
 
 test('both Hosting workflows deploy with the lockfile CLI from a job that can mint OIDC tokens', () => {
@@ -454,3 +494,29 @@ test('a Hosting deploy hook or a public dir at the root fails', () => {
     't: public dir ../site is not below the root'
   ]);
 });
+
+test('a job without its own time limit fails', () => {
+  const bounded = '  a:\n    timeout-minutes: 5\n    steps:\n      - run: x\n';
+  const stepOnly = '  b:\n    steps:\n      - run: x\n        timeout-minutes: 5\n';
+  assert.deepEqual(unboundedJobs(workflow(bounded + stepOnly)), ['b']);
+});
+
+test('the Hosting config of before December 2026 fails: default caching, every path rewritten', () => {
+  const before = { hosting: [{ site: 's', rewrites: [{ source: '**', destination: '/index.html' }] }] };
+  assert.deepEqual(cacheProblems(before), [
+    ...revalidated.map(page => `${page}: not served no-cache`),
+    'a rewrite answers a missing build file with a page: its source must be !/_app/**'
+  ]);
+});
+
+const noCache = source => ({ source, headers: [{ key: 'Cache-Control', value: 'no-cache' }] });
+
+test('no rule for the 404 page fails: a missing build file would be kept for a year', () =>
+  assert.deepEqual(cacheProblems({ hosting: [{ headers: [noCache('/'), noCache('/help')] }] }), [
+    '/404*: not served no-cache'
+  ]));
+
+test('a header rule for all but some paths fails: it reaches the API', () =>
+  assert.deepEqual(cacheProblems({ hosting: [{ headers: [...revalidated, '!/_app/immutable/**'].map(noCache) }] }), [
+    "a header rule for all but some paths: it replaces the API's own headers"
+  ]));

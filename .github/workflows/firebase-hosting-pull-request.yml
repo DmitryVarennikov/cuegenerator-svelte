@@ -10,6 +10,7 @@ jobs:
   # never the live deploy (firebase-hosting-merge.yml runs pre-deploy, which leaves them out). No secrets, read-only.
   lint_workflows:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -141,4 +142,15 @@ jobs:
         run: |
           get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
           "${get[@]}" -o /dev/null "${PREVIEW_URL%/}/"
+          # the pages are revalidated on every load, so a release reaches a browser that has the old ones; a missing
+          # build file is a 404, not the page under that file's address (both from firebase.json)
+          for page in / /help; do
+            "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}$page" | grep -i '^cache-control:.*no-cache'
+          done
+          missing=$(curl -sS --max-time 10 -o /dev/null -D - "${PREVIEW_URL%/}/_app/immutable/missing.js")
+          grep -E '^HTTP/[0-9.]+ 404' <<<"$missing"
+          # the 404 itself must not be kept for the year a real file there is
+          if grep -i '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
           "${get[@]}" "${PREVIEW_URL%/}/api/health" | jq -e '.ok == true'
+          # the API's own header, not one of firebase.json's: a rule there replaces what the function sends
+          "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}/api/health" | grep -i '^cache-control:.*no-store'
