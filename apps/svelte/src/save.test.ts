@@ -29,24 +29,32 @@ describe('isSameCue', () => {
 });
 
 describe('buildCounterPayload', () => {
-  it('sends the cue, its input, the clientId and the appVersion', () => {
-    expect(buildCounterPayload(cueState, { clientId: 'client-id', appVersion: 'abc1234' })).toEqual({
+  it('sends the cue, its input, the clientId, the appVersion and the saveSource', () => {
+    expect(buildCounterPayload(cueState, { clientId: 'client-id', appVersion: 'abc1234' }, 'download')).toEqual({
       ...input,
       cue,
       clientId: 'client-id',
-      appVersion: 'abc1234'
+      appVersion: 'abc1234',
+      saveSource: 'download'
     });
   });
+  it('names the button that saved the cue, and nothing else differs', () => {
+    const meta = { clientId: 'client-id', appVersion: 'abc1234' };
+    const { saveSource: copied, ...copyRest } = buildCounterPayload(cueState, meta, 'copy');
+    const { saveSource: downloaded, ...downloadRest } = buildCounterPayload(cueState, meta, 'download');
+    expect([copied, downloaded]).toEqual(['copy', 'download']);
+    expect(copyRest).toEqual(downloadRest);
+  });
   it('leaves out a missing clientId and appVersion', () => {
-    const payload = buildCounterPayload(cueState, {});
-    expect(payload).toEqual({ ...input, cue });
+    const payload = buildCounterPayload(cueState, {}, 'copy');
+    expect(payload).toEqual({ ...input, cue, saveSource: 'copy' });
     expect(Object.keys(payload)).not.toContain('clientId');
     expect(Object.keys(payload)).not.toContain('appVersion');
   });
   it('sends the diagnostics of the cue', () => {
     const diagnostics = { timingWarning: 'missing', durationsConverted: false, timingsSource: 'none' } as const;
-    const payload = buildCounterPayload({ input, output: { cue, diagnostics } }, { appVersion: 'dev' });
-    expect(payload).toEqual({ ...input, cue, appVersion: 'dev', diagnostics });
+    const payload = buildCounterPayload({ input, output: { cue, diagnostics } }, { appVersion: 'dev' }, 'download');
+    expect(payload).toEqual({ ...input, cue, appVersion: 'dev', diagnostics, saveSource: 'download' });
   });
 });
 

@@ -138,10 +138,12 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
       'fileType',
       'performer',
       'regionsList',
+      'saveSource',
       'title',
       'trackList'
     ].sort()
   );
+  expect(body.saveSource).toBe('copy');
   await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 43 cues made');
   await expect(restoreButton(page)).toBeEnabled();
 
@@ -152,7 +154,7 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
   expect(posts).toHaveLength(1);
 });
 
-test('Copy and Download post the same body for the same cue', async ({ page }) => {
+test('Copy and Download post the same body for the same cue, but for saveSource', async ({ page }) => {
   await page.goto('/');
   await fillForm(page);
   const [copied] = await Promise.all([page.waitForRequest(isCounterPost), copyButton(page).click()]);
@@ -166,7 +168,8 @@ test('Copy and Download post the same body for the same cue', async ({ page }) =
   ]);
   const a = copied.postDataJSON();
   const b = downloaded.postDataJSON();
-  expect({ ...b, title: a.title, cue: a.cue }).toEqual(a);
+  expect([a.saveSource, b.saveSource]).toEqual(['copy', 'download']);
+  expect({ ...b, title: a.title, cue: a.cue, saveSource: a.saveSource }).toEqual(a);
 });
 
 test('copy then download of the same cue posts it once', async ({ page }) => {

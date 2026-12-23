@@ -44,16 +44,19 @@ function setup(answer: () => Promise<number | undefined> = async () => 42) {
 
 describe('createSaveRecorder', () => {
   for (const action of ['download', 'copy'] as const) {
-    it(`a ${action} logs it, remembers the cue, posts the same payload as before and shows the count`, async () => {
+    it(`a ${action} logs it, remembers the cue, posts the payload with its saveSource and shows the count`, async () => {
       const { deps, record } = setup();
       await record(cueState, action);
       expect(deps.logSaved.mock.calls).toEqual([[action]]);
       expect(deps.remember.mock.calls).toEqual([[cueState]]);
       expect(deps.postCounter).toHaveBeenCalledOnce();
-      // byte for byte the payload a Download always posted: the input, the cue, the meta and the diagnostics only
+      // byte for byte the payload a Download always posted (the input, the cue, the meta and the diagnostics), and the
+      // button that saved it last
       const body = JSON.stringify(deps.postCounter.mock.calls[0][0]);
-      expect(body).toBe(JSON.stringify(buildCounterPayload(cueState, deps.meta())));
-      expect(body).toBe(JSON.stringify({ ...input, cue, clientId: 'client-id', appVersion: 'abc1234', diagnostics }));
+      expect(body).toBe(JSON.stringify(buildCounterPayload(cueState, deps.meta(), action)));
+      expect(body).toBe(
+        JSON.stringify({ ...input, cue, clientId: 'client-id', appVersion: 'abc1234', diagnostics, saveSource: action })
+      );
       expect(deps.showCounter.mock.calls).toEqual([[42]]);
     });
   }
@@ -63,6 +66,8 @@ describe('createSaveRecorder', () => {
     await record(cueState, 'copy');
     await record(cueState, 'download');
     expect(deps.postCounter).toHaveBeenCalledOnce();
+    // deduped by the cue text alone: the one post names the first button
+    expect(deps.postCounter.mock.calls[0][0].saveSource).toBe('copy');
     expect(deps.remember).toHaveBeenCalledOnce();
     expect(deps.logSaved.mock.calls).toEqual([['copy'], ['download']]);
     // the skipped post shows nothing: the store keeps the count it has

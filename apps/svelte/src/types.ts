@@ -27,6 +27,8 @@ export type ApiRequest = {
       clientId?: string;
       appVersion?: string;
       diagnostics?: CueDiagnostics;
+      /** which button saved the cue */
+      saveSource: 'download' | 'copy';
     };
   };
 };

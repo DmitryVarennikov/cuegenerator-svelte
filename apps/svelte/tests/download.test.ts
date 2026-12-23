@@ -62,6 +62,7 @@ test('the download is the cue text, byte for byte, as a binary Blob whose URL is
   // and the cue the save posts (the raw cue text, not the cue box's) is the same text
   await expect.poll(() => posts.length).toBe(1);
   expect(bytes.equals(Buffer.from(posts[0].postDataJSON().cue, 'utf8'))).toBe(true);
+  expect(posts[0].postDataJSON().saveSource).toBe('download');
 
   const { created } = await blobCalls(page);
   expect(created).toHaveLength(1);

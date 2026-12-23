@@ -6,14 +6,23 @@ export const isSameCue = (cueState: CueState, saved: CueState | undefined): bool
 
 export type SaveMeta = { clientId?: string; appVersion?: string };
 
-export function buildCounterPayload(cueState: CueState, meta: SaveMeta): ApiRequest['postCounter']['payload'] {
+/** How the user took the cue: both are a save, counted and remembered the same way. */
+export type SaveAction = 'download' | 'copy';
+
+/** The saved cue's body: its input, the cue, the meta, its diagnostics, and which button saved it (`saveSource`). */
+export function buildCounterPayload(
+  cueState: CueState,
+  meta: SaveMeta,
+  saveSource: SaveAction
+): ApiRequest['postCounter']['payload'] {
   const { diagnostics, ...output } = cueState.output;
   return {
     ...cueState.input,
     ...output,
     ...(meta.clientId ? { clientId: meta.clientId } : {}),
     ...(meta.appVersion ? { appVersion: meta.appVersion } : {}),
-    ...(diagnostics ? { diagnostics } : {})
+    ...(diagnostics ? { diagnostics } : {}),
+    saveSource
   };
 }
 

@@ -46,7 +46,8 @@ const payload = {
   fileType: 'AAC',
   trackList: 'Forever',
   regionsList: '',
-  cue: 'PERFORMER "Kreator"\n'
+  cue: 'PERFORMER "Kreator"\n',
+  saveSource: 'download' as const
 };
 
 describe('ApiService', () => {
