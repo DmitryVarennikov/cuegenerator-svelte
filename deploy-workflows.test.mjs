@@ -192,8 +192,10 @@ export function cacheProblems(firebaseJson) {
     const cacheControl = source =>
       site.headers?.find(h => h.source === source)?.headers.find(({ key }) => key.toLowerCase() === 'cache-control')
         ?.value ?? '';
-    for (const page of ['/', '/help']) {
-      if (!cacheControl(page).includes('no-cache')) problems.push(`${page}: not served no-cache`);
+    // Everything but the hashed files, not a list of pages: the rule also has to cover the page Hosting answers a missing
+    // file with, or that 404 goes out under the hashed files' own header and a browser keeps it for a year.
+    if (!cacheControl('!/_app/immutable/**').includes('no-cache')) {
+      problems.push('!/_app/immutable/**: not served no-cache');
     }
     if (site.rewrites?.some(({ source, destination }) => destination && source !== '!/_app/**')) {
       problems.push('a rewrite answers a missing build file with a page: its source must be !/_app/**');
@@ -496,8 +498,13 @@ test('a job without its own time limit fails', () => {
 test('the Hosting config of before December 2026 fails: default caching, every path rewritten', () => {
   const before = { hosting: [{ site: 's', rewrites: [{ source: '**', destination: '/index.html' }] }] };
   assert.deepEqual(cacheProblems(before), [
-    '/: not served no-cache',
-    '/help: not served no-cache',
+    '!/_app/immutable/**: not served no-cache',
     'a rewrite answers a missing build file with a page: its source must be !/_app/**'
   ]);
+});
+
+test('a no-cache rule for the pages alone fails: the 404 of a missing build file would be kept for a year', () => {
+  const noCache = [{ key: 'Cache-Control', value: 'no-cache' }];
+  const pages = { headers: ['/', '/help'].map(source => ({ source, headers: noCache })) };
+  assert.deepEqual(cacheProblems({ hosting: [pages] }), ['!/_app/immutable/**: not served no-cache']);
 });

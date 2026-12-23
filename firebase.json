@@ -38,16 +38,7 @@
       ],
       "headers": [
         {
-          "source": "/",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "/help",
+          "source": "!/_app/immutable/**",
           "headers": [
             {
               "key": "Cache-Control",
