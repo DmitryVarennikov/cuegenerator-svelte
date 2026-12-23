@@ -38,7 +38,7 @@
       ],
       "headers": [
         {
-          "source": "!/_app/immutable/**",
+          "source": "!/@(_app/immutable/**|api|api/**)",
           "headers": [
             {
               "key": "Cache-Control",

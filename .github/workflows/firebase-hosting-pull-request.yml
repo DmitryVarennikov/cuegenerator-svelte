@@ -152,3 +152,5 @@ jobs:
           # the 404 itself must not be kept for the year a real file there is
           if grep -i '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
           "${get[@]}" "${PREVIEW_URL%/}/api/health" | jq -e '.ok == true'
+          # the API's own header, not one of firebase.json's: a rule there replaces what the function sends
+          "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}/api/health" | grep -i '^cache-control:.*no-store'
