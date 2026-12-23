@@ -87,5 +87,8 @@ jobs:
           for page in / /help; do
             "${get[@]}" -o /dev/null -D - "https://cuegenerator.net$page" | grep -i '^cache-control:.*no-cache'
           done
-          test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://cuegenerator.net/_app/immutable/missing.js")" = 404
+          missing=$(curl -sS --max-time 10 -o /dev/null -D - "https://cuegenerator.net/_app/immutable/missing.js")
+          grep -E '^HTTP/[0-9.]+ 404' <<<"$missing"
+          # the 404 itself must not be kept for the year a real file there is
+          if grep -i '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
           "${get[@]}" https://cuegenerator.net/api/health | jq -e '.ok == true'
