@@ -65,6 +65,18 @@ async function hoverSourceLine(page: Page, line: number, row = 0) {
   await page.mouse.move(b.x + 40, b.y + rowHeight * row + rowHeight / 2);
 }
 
+/**
+ * Moves the pointer onto a tracklist line the field has not seen it over yet, by two moves over the line, as a hand
+ * does: the first pointer event a box gets, with no place to compare it with, is not taken as a move (it may be the
+ * browser's own, after a scroll under a still pointer)
+ */
+async function moveOntoSourceLine(page: Page, line: number) {
+  await hoverSourceLine(page, line);
+  const b = await sourceLine(page, line).boundingBox();
+  if (!b) throw new Error(`line ${line} has no box`);
+  await page.mouse.move(b.x + 48, b.y + b.height / 2);
+}
+
 // --- colour helpers: computed rgb()/rgba() strings, WCAG 2.x contrast ------------------------------------------------
 
 type Rgba = [number, number, number, number];
@@ -1078,7 +1090,7 @@ test('a track the arrow keys lit ends when the pointer moves over the tracklist:
   expect((await inCueView(page)).tracks).not.toContain(6);
 
   // the pointer moves onto line 7: its track is lit in both boxes, and named, in place of the key's
-  await hoverSourceLine(page, 6);
+  await moveOntoSourceLine(page, 6);
   await expect(block(page, 6)).toHaveClass(/linked/);
   await expect(linkedBlocks(page)).toHaveCount(1);
   await expect(sourceLine(page, 6)).toHaveClass(/linked/);
@@ -1106,6 +1118,116 @@ test('a track the arrow keys lit ends when the pointer moves over the tracklist:
   await expect(linkedLines(page)).toHaveCount(1);
   await expect(block(page, line)).toHaveClass(/linked/);
   await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('a track the arrow keys lit stays lit when the tracklist scrolls under a pointer left over it while typing', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  const textarea = page.getByLabel('Tracklist:');
+  // the caret on the last line, the tracklist at its bottom, the pointer left over it; then a key typed there
+  await textarea.focus();
+  await caretToLine(page, 59);
+  await textarea.evaluate(el => (el.scrollTop = el.scrollHeight));
+  await settledListScrollTop(page);
+  const restingOn = (await inListView(page)).lines[2];
+  const line = (await sourceLine(page, restingOn).boundingBox())!;
+  const rest = { x: line.x + 40, y: line.y + line.height / 2 };
+  await page.mouse.move(rest.x, rest.y);
+  await expect(sourceLine(page, restingOn)).toHaveClass(/linked/);
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect(sourceLine(page, 59)).toHaveClass(/linked/);
+  // the cue back at its top: the key lights track 1, whose line is out of the tracklist's view
+  await settledScrollTop(page);
+  await cueBox(page).evaluate(el => (el.scrollTop = 0));
+  await settledScrollTop(page);
+  expect((await inListView(page)).lines).not.toContain(0);
+
+  await cueBox(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  // the tracklist scrolled to line 1 under the still pointer, and the browser's own pointer event there (Chromium sends
+  // one for a scroll under the pointer in a headed window, not headless: sent here as it would): the key's track stays
+  // lit
+  await settledListScrollTop(page);
+  expect((await inListView(page)).lines).toContain(0);
+  await textarea.dispatchEvent('pointermove', { clientX: rest.x, clientY: rest.y, bubbles: true });
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 0)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  await expect(page.locator('#linked-track')).toHaveText('Linked: TRACK 01, 00:00');
+
+  // until the pointer moves over the tracklist: the line it is over lights up
+  await hoverSourceLine(page, 4);
+  await expect(sourceLine(page, 4)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  await expect(block(page, 4)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('a track the arrow keys lit stays lit on the first pointer event the cue gets, until one at another place', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  // the pointer never over the cue (as when it rests there, unmoved, since the page loaded): the keys light track 3
+  await page.mouse.move(5, 5);
+  await cueBox(page).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  // the browser's own pointer event, at the pointer's resting place over block 6, after a scroll: no move
+  const over = await box(page, '#cue [data-track="5"]');
+  const at = { clientX: over.x + 40, clientY: over.y + 10, bubbles: true };
+  await block(page, 5).dispatchEvent('pointerover', at);
+  await block(page, 5).dispatchEvent('pointermove', at);
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  // one at another place is a move: the block under it lights up
+  await block(page, 5).dispatchEvent('pointermove', { ...at, clientY: at.clientY + 2 });
+  await expect(block(page, 5)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
+test('at the first or the last track, ArrowUp or ArrowDown scrolls the cue on, to its header or its end; the track stays lit', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  await page.mouse.move(5, 5);
+  const scrollTop = () => cueBox(page).evaluate(el => el.scrollTop);
+  const performer = cueBox(page).locator('.line', { hasText: 'PERFORMER "Various"' });
+  // the cue scrolled to track 1's block, its header (FILE, PERFORMER, TITLE) above the view: the key lights track 1
+  await cueBox(page).evaluate((el, top) => (el.scrollTop = top), await scrollTopShowing(page, 0));
+  await settledScrollTop(page);
+  await expect(performer).not.toBeInViewport();
+  await cueBox(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(block(page, 0)).toHaveClass(/linked/);
+
+  // ArrowUp at the first track: the cue scrolls up to its header, track 1 still lit
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  await expect.poll(scrollTop).toBe(0);
+  await expect(performer).toBeInViewport();
+  await expect(block(page, 0)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 0)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+
+  // ArrowDown at the last track, its block's end below the view: the cue scrolls down to its end, track 60 still lit
+  const max = (await inCueView(page)).maxScrollTop;
+  await cueBox(page).evaluate((el, top) => (el.scrollTop = top), max);
+  await settledScrollTop(page);
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowDown');
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  await settledScrollTop(page);
+  await cueBox(page).evaluate((el, top) => (el.scrollTop = top), max - 40);
+  await settledScrollTop(page);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect.poll(scrollTop).toBe(max);
+  await expect(block(page, 59)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 59)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
 });
 
 test('the tracklist and the cue are described by the track lit, "Linked: TRACK 03, 09:47"; not a live region', async ({

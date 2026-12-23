@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { untrack } from 'svelte';
-  import { lineAtOffset } from '../cue-view';
+  import { createMoveTracker, lineAtOffset } from '../cue-view';
   import { createRevealGate, createRevealScroll } from '../reveal-scroll';
 </script>
 
@@ -55,6 +55,9 @@
   };
   // where the pointer last was over the field (undefined once it left, or the caret took over)
   let pointer: { x: number; y: number } | undefined;
+  // the pointer's last place over the field, kept when it leaves or typing hands over: a pointer event there (or the
+  // first one the field gets) is the browser's own, after a scroll under a still pointer, and no move
+  const moved = createMoveTracker();
   const onscroll = () => {
     syncScroll();
     // a scroll under a still pointer (the wheel) brings another line under it
@@ -96,11 +99,8 @@
     return undefined;
   };
   const onpointermove = (event: PointerEvent) => {
-    const at = { x: event.clientX, y: event.clientY };
-    // a pointer event where the pointer already was is the browser's own, after a scroll: the pointer did not move
-    const moved = !pointer || pointer.x !== at.x || pointer.y !== at.y;
-    pointer = at;
-    if (moved) onpointermoved?.();
+    pointer = { x: event.clientX, y: event.clientY };
+    if (moved(pointer.x, pointer.y)) onpointermoved?.();
     onpointerline(lineAtY(event.clientY));
   };
   const onpointerleave = () => {

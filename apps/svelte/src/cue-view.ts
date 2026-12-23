@@ -99,3 +99,17 @@ export function stepTrack(
   const seen = whole.length ? whole : partly.length ? partly : blocks;
   return (step === 1 ? seen[0] : seen[seen.length - 1]).track;
 }
+
+/**
+ * Tells a pointer's moves over a box from the browser's own pointer events where it already was (after a scroll under
+ * a still pointer): given each event's client position, true when it is at another place than the last event's. The
+ * first event, with no place to compare it with, is no move (a real move sends more events, at new places).
+ */
+export function createMoveTracker() {
+  let last: { x: number; y: number } | undefined;
+  return (x: number, y: number): boolean => {
+    const moved = last !== undefined && (last.x !== x || last.y !== y);
+    last = { x, y };
+    return moved;
+  };
+}

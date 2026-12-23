@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cueGeneratorFactory, tokenizeCueLine } from '@cuegenerator-v2/core';
-import { createCueBlocks, lineAtOffset, revealScrollTop, stepTrack, tracksBySourceLine } from './cue-view';
+import {
+  createCueBlocks,
+  createMoveTracker,
+  lineAtOffset,
+  revealScrollTop,
+  stepTrack,
+  tracksBySourceLine
+} from './cue-view';
 
 const generator = cueGeneratorFactory();
 const make = (trackList: string) =>
@@ -167,5 +174,19 @@ describe('stepTrack', () => {
   it('gives nothing without tracks', () => {
     expect(stepTrack(undefined, 1, [], view)).toBeUndefined();
     expect(stepTrack(1, -1, [], view)).toBeUndefined();
+  });
+});
+
+describe('createMoveTracker', () => {
+  it('takes an event at another place than the last one as a move, one at the same place as none', () => {
+    const moved = createMoveTracker();
+    moved(10, 20);
+    expect(moved(10, 20)).toBe(false);
+    expect(moved(11, 20)).toBe(true);
+    expect(moved(11, 21)).toBe(true);
+    expect(moved(11, 21)).toBe(false);
+  });
+  it('takes the first event, with nothing to compare it with, as no move', () => {
+    expect(createMoveTracker()(10, 20)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { CueTrackSpan } from '@cuegenerator-v2/core';
   import { untrack } from 'svelte';
-  import { createCueBlocks, stepTrack } from '../cue-view';
+  import { createCueBlocks, createMoveTracker, stepTrack } from '../cue-view';
   import { createRevealGate, createRevealScroll } from '../reveal-scroll';
 
   const newline = '\n';
@@ -49,21 +49,22 @@
   // where the pointer last was over the cue (undefined once it left, or the caret took over): a scroll under a still
   // pointer brings another block under it, which lights up in turn
   let pointer: { x: number; y: number } | undefined;
-  // where the pointer was when the arrow keys lit a track (undefined when it was not over the cue), until it moves: a
-  // pointer event there is the browser's own, after a scroll moved the blocks under it, and leaves the key's track lit
-  let keyed: { at?: { x: number; y: number } } | undefined;
-  let lastPointer: { x: number; y: number } | undefined;
+  // whether the arrow keys lit the track, until the pointer moves: a pointer event where it last was (or the first one
+  // the cue gets) is the browser's own, after a scroll moved the blocks under it, and leaves the key's track lit
+  let keyed = false;
+  // the pointer's last place over the cue, kept when it leaves or typing hands over
+  const moved = createMoveTracker();
   const onpointerover = (event: PointerEvent) => {
     const at = { x: event.clientX, y: event.clientY };
-    if (keyed?.at && keyed.at.x === at.x && keyed.at.y === at.y) return;
-    keyed = undefined;
-    pointer = lastPointer = at;
+    if (!moved(at.x, at.y) && keyed) return;
+    keyed = false;
+    pointer = at;
     onhover(trackOf(event.target as Element));
   };
   const onpointermove = onpointerover;
   const onpointerleave = () => {
-    pointer = lastPointer = undefined;
-    keyed = undefined;
+    pointer = undefined;
+    keyed = false;
     onhover(undefined);
   };
   const onscroll = () => {
@@ -73,7 +74,7 @@
   /** Typing in the tracklist: its caret takes over, and the pointer here lights nothing until it moves again. */
   export function releasePointer() {
     pointer = undefined;
-    keyed = undefined;
+    keyed = false;
     onhover(undefined);
   }
   /**
@@ -82,7 +83,7 @@
    */
   export function releaseKeys(): boolean {
     if (!keyed) return false;
-    keyed = undefined;
+    keyed = false;
     onhover(undefined);
     return true;
   }
@@ -101,9 +102,10 @@
   };
 
   // ArrowDown and ArrowUp step through the TRACK blocks (from the track lit, or the first or last in view), each lit
-  // here and in the tracklist and brought into view in both, as a hover does; the other keys (Page Up/Down, Home, End,
-  // Space) still scroll the cue. The key's track stays lit until the pointer moves (over the cue or the tracklist), or
-  // the cue loses focus
+  // here and in the tracklist and brought into view in both, as a hover does; past the first or the last track they
+  // scroll the cue, as the other keys (Page Up/Down, Home, End, Space) do, so its header and its end stay in reach, the
+  // track still lit. The key's track stays lit until the pointer moves (over the cue or the tracklist), or the cue
+  // loses focus
   const stepByKey = (event: KeyboardEvent): boolean => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !element) return false;
@@ -119,10 +121,10 @@
       height: block.offsetHeight
     }));
     const track = stepTrack(active, step, trackBlocks, view);
-    if (track === undefined) return false;
+    if (track === undefined || track === active) return false;
     event.preventDefault();
     // the pointer lights nothing more until it moves (the scroll to come would bring another block under it)
-    keyed = { at: lastPointer };
+    keyed = true;
     pointer = undefined;
     onhover(track);
     revealBlock(track);
