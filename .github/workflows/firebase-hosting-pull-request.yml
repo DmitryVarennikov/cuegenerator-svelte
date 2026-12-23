@@ -61,6 +61,8 @@ jobs:
       contents: read
       id-token: write # google-github-actions/auth: the GitHub OIDC token it exchanges for Google credentials
       pull-requests: write # the preview URL comment
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     steps:
       # Must run before auth: auth writes its credentials file into the workspace, and checkout would delete it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,23 +136,19 @@ jobs:
           else
             gh api --method POST "$comments" -f body="$body" > /dev/null
           fi
-      # fails the run when the preview channel's root or its /api (Hosting rewrite to the API function) doesn't answer
-      - name: Smoke test the preview
-        shell: bash
+  # Fails the run when the site is not served as it should be. A job of its own: it runs a script, which a job that can
+  # get Google credentials may not (deploy-workflows.test.mjs).
+  smoke:
+    needs: preview
+    runs-on: ubuntu-latest
+    # five of these are the most the script waits for the release to reach every edge
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/smoke.sh "$PREVIEW_URL"
         env:
-          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
-          "${get[@]}" -o /dev/null "${PREVIEW_URL%/}/"
-          # the pages are revalidated on every load, so a release reaches a browser that has the old ones; a missing
-          # build file is a 404, not the page under that file's address (both from firebase.json)
-          for page in / /help; do
-            "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}$page" | grep -i '^cache-control:.*no-cache'
-          done
-          missing=$(curl -sS --max-time 10 -o /dev/null -D - "${PREVIEW_URL%/}/_app/immutable/missing.js")
-          grep -E '^HTTP/[0-9.]+ 404' <<<"$missing"
-          # the 404 itself must not be kept for the year a real file there is
-          if grep -i '^cache-control:.*immutable' <<<"$missing"; then exit 1; fi
-          "${get[@]}" "${PREVIEW_URL%/}/api/health" | jq -e '.ok == true'
-          # the API's own header, not one of firebase.json's: a rule there replaces what the function sends
-          "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}/api/health" | grep -i '^cache-control:.*no-store'
+          PREVIEW_URL: ${{ needs.preview.outputs.url }}
