@@ -12,7 +12,8 @@
     reveal = 0,
     onpointerline,
     oncaretline,
-    ontype
+    ontype,
+    describedby
   }: {
     value?: string;
     placeholder?: string;
@@ -34,6 +35,8 @@
     oncaretline: (line: number | undefined, reveal: boolean) => void;
     /** a key or an edit in the field: the caret takes over from the pointer, here and over the cue */
     ontype?: () => void;
+    /** the id of what describes the field (the track lit) */
+    describedby?: string;
   } = $props();
 
   let textarea: HTMLTextAreaElement | undefined = $state();
@@ -165,6 +168,7 @@
     name="trackList"
     id="trackList"
     autocomplete="off"
+    aria-describedby={describedby}
     {placeholder}
     bind:this={textarea}
     bind:value

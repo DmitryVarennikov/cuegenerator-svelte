@@ -447,7 +447,9 @@ test('the empty cue shows what to do and a dimmed example, gone once there is a 
 
   await page.getByLabel('Performer:').fill('Various');
   await expect(empty).toHaveCount(0);
-  await expect(page.locator('#cue')).not.toHaveAttribute('aria-describedby');
+  // the hint goes with it: the cue is described by the track lit instead, nothing while none is
+  await expect(page.locator('#cue')).toHaveAttribute('aria-describedby', 'linked-track');
+  await expect(page.locator('#cue')).toHaveAccessibleDescription('');
 });
 
 test('the cue looks read-only by its surface and cursor, with no read-only image', async ({ page }) => {

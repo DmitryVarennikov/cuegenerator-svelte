@@ -25,6 +25,9 @@ describe('public API', () => {
   it('exports the display form of a cue time', () => {
     expect(core.cueTimeToDisplay('23:55:00')).toBe('23:55');
   });
+  it('exports the number of a track as the cue writes it', () => {
+    expect(core.cueTrackNumber(3)).toBe('03');
+  });
 });
 
 describe('public types', () => {

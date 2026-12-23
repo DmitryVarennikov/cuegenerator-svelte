@@ -76,3 +76,26 @@ export function revealScrollTop(
   if (item.top < viewTop || item.height > viewBottom - viewTop) return Math.max(0, item.top - inset.top);
   return itemBottom - box.clientHeight + inset.bottom;
 }
+
+/**
+ * The track the arrow keys light next in the cue: the one after (`1`) or before (`-1`) the track lit, the first or the
+ * last track staying put. With none lit, the first block in the view going down, the last going up: wholly in view, or
+ * else partly. `blocks` are the TRACK blocks, in order (`track` an index of core's tracks), measured from the top of the
+ * box's content as `view` is. Undefined when there is no track.
+ */
+export function stepTrack(
+  lit: number | undefined,
+  step: 1 | -1,
+  blocks: readonly { track: number; top: number; height: number }[],
+  view: { top: number; bottom: number }
+): number | undefined {
+  if (blocks.length === 0) return undefined;
+  if (lit !== undefined) {
+    const at = blocks.findIndex(block => block.track === lit);
+    if (at !== -1) return blocks[Math.min(blocks.length - 1, Math.max(0, at + step))].track;
+  }
+  const whole = blocks.filter(block => block.top >= view.top && block.top + block.height <= view.bottom);
+  const partly = blocks.filter(block => block.top < view.bottom && block.top + block.height > view.top);
+  const seen = whole.length ? whole : partly.length ? partly : blocks;
+  return (step === 1 ? seen[0] : seen[seen.length - 1]).track;
+}

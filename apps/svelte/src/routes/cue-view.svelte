@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { CueTrackSpan } from '@cuegenerator-v2/core';
   import { untrack } from 'svelte';
-  import { createCueBlocks } from '../cue-view';
+  import { createCueBlocks, stepTrack } from '../cue-view';
   import { createRevealGate, createRevealScroll } from '../reveal-scroll';
 
   const newline = '\n';
@@ -15,6 +15,7 @@
     reveal = 0,
     onhover,
     paddingBottom,
+    describedby,
     element = $bindable()
   }: {
     cue: string;
@@ -26,10 +27,15 @@
      * lines; never a paste): when the track lit changes with it, its block scrolls into view
      */
     reveal?: number;
-    /** the track whose block the pointer is over, or undefined */
+    /**
+     * the track whose block the pointer is over, or the arrow keys lit (until the pointer moves or the cue loses focus),
+     * or undefined
+     */
     onhover: (track: number | undefined) => void;
     /** room kept free at the bottom (the timing warning floats there) */
     paddingBottom?: string;
+    /** the id of what describes the cue (the track lit), while there is a cue */
+    describedby?: string;
     element?: HTMLDivElement;
   } = $props();
 
@@ -43,13 +49,21 @@
   // where the pointer last was over the cue (undefined once it left, or the caret took over): a scroll under a still
   // pointer brings another block under it, which lights up in turn
   let pointer: { x: number; y: number } | undefined;
+  // where the pointer was when the arrow keys lit a track (undefined when it was not over the cue), until it moves: a
+  // pointer event there is the browser's own, after a scroll moved the blocks under it, and leaves the key's track lit
+  let keyed: { at?: { x: number; y: number } } | undefined;
+  let lastPointer: { x: number; y: number } | undefined;
   const onpointerover = (event: PointerEvent) => {
-    pointer = { x: event.clientX, y: event.clientY };
+    const at = { x: event.clientX, y: event.clientY };
+    if (keyed?.at && keyed.at.x === at.x && keyed.at.y === at.y) return;
+    keyed = undefined;
+    pointer = lastPointer = at;
     onhover(trackOf(event.target as Element));
   };
   const onpointermove = onpointerover;
   const onpointerleave = () => {
-    pointer = undefined;
+    pointer = lastPointer = undefined;
+    keyed = undefined;
     onhover(undefined);
   };
   const onscroll = () => {
@@ -59,6 +73,7 @@
   /** Typing in the tracklist: its caret takes over, and the pointer here lights nothing until it moves again. */
   export function releasePointer() {
     pointer = undefined;
+    keyed = undefined;
     onhover(undefined);
   }
 
@@ -68,10 +83,45 @@
   const isSelectAll = ({ key, code }: KeyboardEvent) =>
     key.toLowerCase() === 'a' || (code === 'KeyA' && !/^[a-z]$/i.test(key));
   const onkeydown = (event: KeyboardEvent) => {
+    if (stepByKey(event)) return;
     scroll.userScrolls();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !isSelectAll(event)) return;
     event.preventDefault();
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
+  };
+
+  // ArrowDown and ArrowUp step through the TRACK blocks (from the track lit, or the first or last in view), each lit
+  // here and in the tracklist and brought into view in both, as a hover does; the other keys (Page Up/Down, Home, End,
+  // Space) still scroll the cue. The key's track stays lit until the pointer moves, or the cue loses focus
+  const stepByKey = (event: KeyboardEvent): boolean => {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !element) return false;
+    const style = getComputedStyle(element);
+    const top = scroll.viewTop(element) + parseFloat(style.paddingTop);
+    const view = {
+      top,
+      bottom: top + element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    };
+    const trackBlocks = [...element.querySelectorAll<HTMLElement>('[data-track]')].map(block => ({
+      track: Number(block.dataset.track),
+      top: block.offsetTop,
+      height: block.offsetHeight
+    }));
+    const track = stepTrack(active, step, trackBlocks, view);
+    if (track === undefined) return false;
+    event.preventDefault();
+    // the pointer lights nothing more until it moves (the scroll to come would bring another block under it)
+    keyed = { at: lastPointer };
+    pointer = undefined;
+    onhover(track);
+    revealBlock(track);
+    return true;
+  };
+  // leaving the cue ends a track the keys lit, as a hover ending does
+  const onblur = () => {
+    if (!keyed) return;
+    keyed = undefined;
+    onhover(undefined);
   };
 
   // a copy from inside the cue is the cue's own text, character for character: the browser's own copy text matches it
@@ -112,7 +162,7 @@
 <!-- the cue as text, coloured by core's tokens. Every value is a text node (never markup): the cue holds what the
      user typed. A focusable, named region: a screen reader reads its lines as plain text, and the keyboard scrolls it -->
 <!-- a box that scrolls must take keyboard focus (to scroll it, and select or copy its text); its listeners only light
-     a track up on hover and keep Ctrl/Cmd+A and copy to the cue's own text -->
+     a track up (on hover, or by ArrowUp/ArrowDown) and keep Ctrl/Cmd+A and copy to the cue's own text -->
 <!-- a known trade-off for the colours: the region has no caret, so from the keyboard only the whole cue can be selected
      (Ctrl/Cmd+A), or taken with Copy; the read-only textarea it replaced let Shift+arrows select a range -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -121,7 +171,7 @@
   bind:this={element}
   role="region"
   aria-labelledby="cue-label"
-  aria-describedby={cue ? undefined : 'cue-empty-hint'}
+  aria-describedby={cue ? describedby : 'cue-empty-hint'}
   tabindex="0"
   style:padding-bottom={paddingBottom}
   {onpointerover}
@@ -133,6 +183,7 @@
   onpointerdown={scroll.userScrolls}
   ontouchstart={scroll.userScrolls}
   {onkeydown}
+  {onblur}
   {oncopy}
 >
   <!-- no whitespace between the tags: the box shows its text nodes as they are, newlines included. Only those newlines
