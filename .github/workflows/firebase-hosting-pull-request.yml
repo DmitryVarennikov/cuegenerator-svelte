@@ -10,6 +10,7 @@ jobs:
   # never the live deploy (firebase-hosting-merge.yml runs pre-deploy, which leaves them out). No secrets, read-only.
   lint_workflows:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -141,4 +142,10 @@ jobs:
         run: |
           get=(curl -fsS --proto '=https' --max-time 10 --retry 3 --retry-all-errors --retry-delay 5)
           "${get[@]}" -o /dev/null "${PREVIEW_URL%/}/"
+          # the pages are revalidated on every load, so a release reaches a browser that has the old ones; a missing
+          # build file is a 404, not the page under that file's address (both from firebase.json)
+          for page in / /help; do
+            "${get[@]}" -o /dev/null -D - "${PREVIEW_URL%/}$page" | grep -i '^cache-control:.*no-cache'
+          done
+          test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "${PREVIEW_URL%/}/_app/immutable/missing.js")" = 404
           "${get[@]}" "${PREVIEW_URL%/}/api/health" | jq -e '.ok == true'
