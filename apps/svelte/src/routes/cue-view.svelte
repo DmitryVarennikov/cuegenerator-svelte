@@ -28,8 +28,8 @@
      */
     reveal?: number;
     /**
-     * the track whose block the pointer is over, or the arrow keys lit (until the pointer moves or the cue loses focus),
-     * or undefined
+     * the track whose block the pointer is over, or the arrow keys lit (until the pointer moves, here or over the
+     * tracklist, or the cue loses focus), or undefined
      */
     onhover: (track: number | undefined) => void;
     /** room kept free at the bottom (the timing warning floats there) */
@@ -76,6 +76,16 @@
     keyed = undefined;
     onhover(undefined);
   }
+  /**
+   * The pointer moved outside the cue (over the tracklist): it ends a track the arrow keys lit, as a move over the cue
+   * does. True when it did
+   */
+  export function releaseKeys(): boolean {
+    if (!keyed) return false;
+    keyed = undefined;
+    onhover(undefined);
+    return true;
+  }
 
   // Ctrl/Cmd+A selects the cue only, as in a text field, not the whole page; by the key's place too (`code`), for a
   // layout whose A key types another letter (ф, α), as a text field does. A Latin letter there (AZERTY's A key types
@@ -92,7 +102,8 @@
 
   // ArrowDown and ArrowUp step through the TRACK blocks (from the track lit, or the first or last in view), each lit
   // here and in the tracklist and brought into view in both, as a hover does; the other keys (Page Up/Down, Home, End,
-  // Space) still scroll the cue. The key's track stays lit until the pointer moves, or the cue loses focus
+  // Space) still scroll the cue. The key's track stays lit until the pointer moves (over the cue or the tracklist), or
+  // the cue loses focus
   const stepByKey = (event: KeyboardEvent): boolean => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !element) return false;
@@ -119,9 +130,7 @@
   };
   // leaving the cue ends a track the keys lit, as a hover ending does
   const onblur = () => {
-    if (!keyed) return;
-    keyed = undefined;
-    onhover(undefined);
+    releaseKeys();
   };
 
   // a copy from inside the cue is the cue's own text, character for character: the browser's own copy text matches it

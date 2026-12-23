@@ -1057,6 +1057,57 @@ test('a track the arrow keys lit stays lit under a still pointer, until the poin
   await expect(linkedLines(page)).toHaveCount(0);
 });
 
+test('a track the arrow keys lit ends when the pointer moves over the tracklist: the line under it lights up', async ({
+  page
+}) => {
+  await sixtyTracksAtTop(page);
+  const textarea = page.getByLabel('Tracklist:');
+  await textarea.evaluate(el => (el.scrollTop = 0));
+  await settledListScrollTop(page);
+  const description = page.locator('#linked-track');
+  await page.mouse.move(5, 5);
+  await cueBox(page).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect(block(page, 2)).toHaveClass(/linked/);
+  await expect(sourceLine(page, 2)).toHaveClass(/linked/);
+  await expect(description).toHaveText('Linked: TRACK 03, 06:00');
+  // the cue scrolled away from track 7's block, which the line's light must bring back into view
+  await settledScrollTop(page);
+  await cueBox(page).evaluate(el => (el.scrollTop = el.scrollHeight));
+  await settledScrollTop(page);
+  expect((await inCueView(page)).tracks).not.toContain(6);
+
+  // the pointer moves onto line 7: its track is lit in both boxes, and named, in place of the key's
+  await hoverSourceLine(page, 6);
+  await expect(block(page, 6)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(sourceLine(page, 6)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  await expect(description).toHaveText('Linked: TRACK 07, 18:00');
+  await settledScrollTop(page);
+  expect((await inCueView(page)).tracks).toContain(6);
+  await expect(cueBox(page)).toBeFocused();
+
+  // the keys again, the pointer left over the tracklist: the tracklist scrolls to the key's line under the still
+  // pointer, and the key's track stays lit
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown');
+  await expect(block(page, 36)).toHaveClass(/linked/);
+  await settledListScrollTop(page);
+  expect((await inListView(page)).lines).toContain(36);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+  await expect(block(page, 36)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  await expect(sourceLine(page, 36)).toHaveClass(/linked/);
+
+  // until the pointer moves: then the line it is over lights up
+  const line = (await inListView(page)).lines[0];
+  await hoverSourceLine(page, line);
+  await expect(sourceLine(page, line)).toHaveClass(/linked/);
+  await expect(linkedLines(page)).toHaveCount(1);
+  await expect(block(page, line)).toHaveClass(/linked/);
+  await expect(linkedBlocks(page)).toHaveCount(1);
+});
+
 test('the tracklist and the cue are described by the track lit, "Linked: TRACK 03, 09:47"; not a live region', async ({
   page
 }) => {

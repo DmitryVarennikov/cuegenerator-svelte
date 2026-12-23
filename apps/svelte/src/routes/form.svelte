@@ -68,6 +68,11 @@
   };
   // typing in the tracklist: its caret takes over from the pointer over the cue too
   let cueView: ReturnType<typeof CueView> | undefined = $state();
+  // the pointer moving over the tracklist ends a track the arrow keys lit in the cue: the line under it lights up, and
+  // its block comes into view (the line may be the one the pointer already lit, under the key's track)
+  const onpointermoved = () => {
+    if (cueView?.releaseKeys()) revealInCue++;
+  };
 
   $effect(() => {
     cueStore.set({
@@ -144,6 +149,7 @@
       {litLine}
       reveal={revealInList}
       {onpointerline}
+      {onpointermoved}
       {oncaretline}
       describedby="linked-track"
       ontype={() => cueView?.releasePointer()}

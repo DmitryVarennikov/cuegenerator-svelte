@@ -11,6 +11,7 @@
     litLine,
     reveal = 0,
     onpointerline,
+    onpointermoved,
     oncaretline,
     ontype,
     describedby
@@ -28,6 +29,8 @@
      * pointer leaves, or a key or an edit hands over to the caret (until the pointer moves again)
      */
     onpointerline: (line: number | undefined) => void;
+    /** the pointer moved over the field (never a scroll under a still pointer, nor the browser's event for one) */
+    onpointermoved?: () => void;
     /**
      * the line the caret is on, or undefined when the field loses focus; `reveal` is false for a paste, whose caret
      * lights its track but must not scroll the cue
@@ -93,7 +96,11 @@
     return undefined;
   };
   const onpointermove = (event: PointerEvent) => {
-    pointer = { x: event.clientX, y: event.clientY };
+    const at = { x: event.clientX, y: event.clientY };
+    // a pointer event where the pointer already was is the browser's own, after a scroll: the pointer did not move
+    const moved = !pointer || pointer.x !== at.x || pointer.y !== at.y;
+    pointer = at;
+    if (moved) onpointermoved?.();
     onpointerline(lineAtY(event.clientY));
   };
   const onpointerleave = () => {
