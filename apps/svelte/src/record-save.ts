@@ -1,8 +1,7 @@
 import type { CueState } from './types';
-import { buildCounterPayload, createCounterPoster, isSameCue, type SaveMeta } from './save';
+import { buildCounterPayload, createCounterPoster, isSameCue, type SaveAction, type SaveMeta } from './save';
 
-/** How the user took the cue: both are a save, counted and remembered the same way. */
-export type SaveAction = 'download' | 'copy';
+export type { SaveAction };
 
 export type SaveRecorderDeps = {
   /** Posts a cue at most once (`createCounterPoster`): one instance for both actions, so they share its guards. */
@@ -18,14 +17,16 @@ export type SaveRecorderDeps = {
 /**
  * Records a save of the cue, after it was downloaded or copied: logs the action, keeps the cue as the last one (unless
  * it is that one already), and posts it to the counter through the shared once-only poster: an identical cue posted
- * already, or in flight, is not posted again, whichever button saved it.
+ * already, or in flight, is not posted again, whichever button saved it. The body names the button (`saveSource`),
+ * but the once-only guard goes by the cue text alone: a Copy right after a Download of the same cue (or the other way
+ * round) is not posted, so only the first save of a cue tells which button made it.
  */
 export function createSaveRecorder(deps: SaveRecorderDeps) {
   return async (cueState: CueState, action: SaveAction): Promise<void> => {
     deps.logSaved(action);
     if (!isSameCue(cueState, deps.lastSaved())) deps.remember(cueState);
     const counter = await deps.postOnce(cueState.output.cue, () =>
-      deps.postCounter(buildCounterPayload(cueState, deps.meta()))
+      deps.postCounter(buildCounterPayload(cueState, deps.meta(), action))
     );
     // the counter store shows it only when it is a count
     deps.showCounter(counter);

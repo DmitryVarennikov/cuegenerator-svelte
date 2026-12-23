@@ -137,5 +137,9 @@ test('the API calls go out without the App Check token when reCAPTCHA is blocked
     'GET undefined',
     'POST undefined'
   ]);
-  expect(counterCalls[1].postDataJSON()).toMatchObject({ performer: 'Kreator', title: 'Outcast' });
+  expect(counterCalls[1].postDataJSON()).toMatchObject({
+    performer: 'Kreator',
+    title: 'Outcast',
+    saveSource: 'download'
+  });
 });

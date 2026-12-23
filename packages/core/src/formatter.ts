@@ -1,4 +1,5 @@
 import type { Timings, TimeEntry, TrackList } from './types';
+import { cueTrackNumber } from './track-time';
 
 export class Formatter {
   formatPerformer(value: string) {
@@ -23,7 +24,7 @@ export class Formatter {
       const performer = row.performer || globalPerformer;
       const time = regionsList[i] ? timeEntryToString(regionsList[i]) : row.time;
 
-      let output = '  TRACK ' + (row.track < 10 ? '0' + row.track : row.track) + ' AUDIO\n';
+      let output = '  TRACK ' + cueTrackNumber(row.track) + ' AUDIO\n';
       output += '    PERFORMER "' + performer + '"\n';
       output += '    TITLE "' + row.title + '"\n';
       // when first track does not start at 00:00:00

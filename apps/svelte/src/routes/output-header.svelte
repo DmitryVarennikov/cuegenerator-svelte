@@ -72,30 +72,35 @@
   };
 </script>
 
-<div class="output-header">
-  <!-- names the cue box (its aria-labelledby): a region, not a form field, so not a <label> -->
-  <span class="output-label" id="cue-label">Cue</span>
-  <div class="meta">
-    <p class={['summary', { hidden: copyStatus !== undefined }]} data-testid="track-summary">{summary}</p>
-    <p class="status" aria-live="polite" data-testid="copy-status">
-      {#if copyStatus}
-        {#key shown}
-          <span class={['status-text', { failed: copyStatus === 'failed' }]} title={copyStatusText[copyStatus]}>
-            {copyStatusText[copyStatus]}
-          </span>
-        {/key}
-      {/if}
-    </p>
-  </div>
-  <div class="actions">
-    <button type="button" onclick={onCopyClick} disabled={!cue} class="btn btn-secondary btn-copy-cue">Copy</button>
-    <button type="button" onclick={onDownloadClick} disabled={!cue} class="btn btn-primary btn-save-cue">
-      Download .cue
-    </button>
+<!-- the header's own width decides its layout (a container): one row when the copy status fits beside the actions,
+     else the summary and the status on a line of their own -->
+<div class="output-header-box">
+  <div class="output-header">
+    <!-- names the cue box (its aria-labelledby): a region, not a form field, so not a <label> -->
+    <span class="output-label" id="cue-label">Cue</span>
+    <div class="meta">
+      <p class={['summary', { hidden: copyStatus !== undefined }]} data-testid="track-summary">{summary}</p>
+      <p class="status" aria-live="polite" data-testid="copy-status">
+        {#if copyStatus}
+          {#key shown}
+            <span class={['status-text', { failed: copyStatus === 'failed' }]}>{copyStatusText[copyStatus]}</span>
+          {/key}
+        {/if}
+      </p>
+    </div>
+    <div class="actions">
+      <button type="button" onclick={onCopyClick} disabled={!cue} class="btn btn-secondary btn-copy-cue">Copy</button>
+      <button type="button" onclick={onDownloadClick} disabled={!cue} class="btn btn-primary btn-save-cue">
+        Download .cue
+      </button>
+    </div>
   </div>
 </div>
 
 <style>
+  .output-header-box {
+    container: output-header / inline-size;
+  }
   /* one row: the box's name and what is in it on the left, the actions on the right; a fixed height, so nothing the
      row shows moves the cue below it */
   .output-header {
@@ -134,8 +139,8 @@
   .summary.hidden {
     opacity: 0;
   }
-  /* one line, never taller than the header: where the meta is narrow (two columns at ~800px), the status ends in an
-     ellipsis; the live region still announces it whole, and its title shows it whole */
+  /* whole, never cut: one line beside the actions where it fits (the header narrower than that puts it on a line of its
+     own, below); should a wider font still not fit there, it wraps, and two lines still fit in the header's height */
   .status {
     justify-self: end;
     max-width: 100%;
@@ -146,9 +151,6 @@
     display: inline-block;
     max-width: 100%;
     vertical-align: top;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     animation: enter var(--duration-enter) var(--ease-enter) both;
   }
   .status-text.failed {
@@ -204,8 +206,10 @@
     border-color: var(--color-border);
     color: var(--color-text-tertiary);
   }
-  /* narrow screens: the summary (or the copy status) gets a line of its own under the actions */
-  @media (max-width: 760px) {
+  /* a header too narrow for the copy status beside the actions (two columns below ~1010px, one on a phone): the summary
+     (or the copy status) gets a line of its own under the actions, the whole status on one line. 31rem: the label, the
+     actions, the gaps and the status's 220px, with a little to spare */
+  @container output-header (width < 31rem) {
     .output-header {
       flex-wrap: wrap;
       height: auto;
@@ -217,17 +221,19 @@
     .meta {
       order: 1;
       flex-basis: 100%;
-      /* room for two lines of the copy status, so it does not move the cue */
-      min-height: calc(2 * 1.25 * var(--font-size-small));
+      /* the line is there with or without a summary, so the status showing does not move the cue */
+      min-height: calc(1.25 * var(--font-size-small));
       align-items: start;
     }
     .status {
       justify-self: start;
       text-align: left;
     }
-    /* a line of its own, two lines tall: the status may wrap there */
-    .status-text {
-      white-space: normal;
+  }
+  /* narrow screens: room for two lines of the copy status (a phone's column may wrap it), so it does not move the cue */
+  @media (max-width: 760px) {
+    .meta {
+      min-height: calc(2 * 1.25 * var(--font-size-small));
     }
   }
 </style>

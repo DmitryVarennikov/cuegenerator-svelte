@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cueGeneratorFactory, tokenizeCueLine } from '@cuegenerator-v2/core';
-import { createCueBlocks, lineAtOffset, revealScrollTop, tracksBySourceLine } from './cue-view';
+import {
+  createCueBlocks,
+  createMoveTracker,
+  lineAtOffset,
+  revealScrollTop,
+  stepTrack,
+  tracksBySourceLine
+} from './cue-view';
 
 const generator = cueGeneratorFactory();
 const make = (trackList: string) =>
@@ -131,5 +138,55 @@ describe('revealScrollTop', () => {
   it('shows the top of an item taller than the view, never past the top', () => {
     expect(revealScrollTop(box, { top: 150, height: 400 })).toBe(150);
     expect(revealScrollTop(box, { top: 4, height: 20 }, { top: 8, bottom: 0 })).toBe(0);
+  });
+});
+
+describe('stepTrack', () => {
+  // five blocks 100px tall from 50px down (a header above them); the view shows 120 to 380
+  const blocks = [0, 1, 2, 3, 4].map(track => ({ track, top: 50 + track * 100, height: 100 }));
+  const view = { top: 120, bottom: 380 };
+
+  it('steps from the lit track, down and up', () => {
+    expect(stepTrack(2, 1, blocks, view)).toBe(3);
+    expect(stepTrack(2, -1, blocks, view)).toBe(1);
+  });
+  it('stays on the first and the last track', () => {
+    expect(stepTrack(0, -1, blocks, view)).toBe(0);
+    expect(stepTrack(4, 1, blocks, view)).toBe(4);
+  });
+  it('with none lit, takes the first block wholly in view going down, the last going up', () => {
+    // blocks 1 (150-250) and 2 (250-350) are wholly in view
+    expect(stepTrack(undefined, 1, blocks, view)).toBe(1);
+    expect(stepTrack(undefined, -1, blocks, view)).toBe(2);
+  });
+  it('with no block wholly in view, takes one partly in view', () => {
+    const tall = [0, 1].map(track => ({ track, top: track * 500, height: 500 }));
+    expect(stepTrack(undefined, 1, tall, { top: 400, bottom: 600 })).toBe(0);
+    expect(stepTrack(undefined, -1, tall, { top: 400, bottom: 600 })).toBe(1);
+  });
+  it('with no block in view at all, takes the first or the last', () => {
+    expect(stepTrack(undefined, 1, blocks, { top: 0, bottom: 40 })).toBe(0);
+    expect(stepTrack(undefined, -1, blocks, { top: 0, bottom: 40 })).toBe(4);
+  });
+  it('a lit track with no block (gone in an edit) counts as none lit', () => {
+    expect(stepTrack(9, 1, blocks, view)).toBe(1);
+  });
+  it('gives nothing without tracks', () => {
+    expect(stepTrack(undefined, 1, [], view)).toBeUndefined();
+    expect(stepTrack(1, -1, [], view)).toBeUndefined();
+  });
+});
+
+describe('createMoveTracker', () => {
+  it('takes an event at another place than the last one as a move, one at the same place as none', () => {
+    const moved = createMoveTracker();
+    moved(10, 20);
+    expect(moved(10, 20)).toBe(false);
+    expect(moved(11, 20)).toBe(true);
+    expect(moved(11, 21)).toBe(true);
+    expect(moved(11, 21)).toBe(false);
+  });
+  it('takes the first event, with nothing to compare it with, as no move', () => {
+    expect(createMoveTracker()(10, 20)).toBe(false);
   });
 });

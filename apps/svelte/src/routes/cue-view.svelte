@@ -1,10 +1,10 @@
 <script module lang="ts">
   import type { CueTrackSpan } from '@cuegenerator-v2/core';
   import { untrack } from 'svelte';
-  import { createCueBlocks, revealScrollTop } from '../cue-view';
+  import { createCueBlocks, createMoveTracker, stepTrack } from '../cue-view';
+  import { createRevealGate, createRevealScroll } from '../reveal-scroll';
 
   const newline = '\n';
-  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 </script>
 
 <script lang="ts">
@@ -15,6 +15,7 @@
     reveal = 0,
     onhover,
     paddingBottom,
+    describedby,
     element = $bindable()
   }: {
     cue: string;
@@ -26,10 +27,15 @@
      * lines; never a paste): when the track lit changes with it, its block scrolls into view
      */
     reveal?: number;
-    /** the track whose block the pointer is over, or undefined */
+    /**
+     * the track whose block the pointer is over, or the arrow keys lit (until the pointer moves, here or over the
+     * tracklist, or the cue loses focus), or undefined
+     */
     onhover: (track: number | undefined) => void;
     /** room kept free at the bottom (the timing warning floats there) */
     paddingBottom?: string;
+    /** the id of what describes the cue (the track lit), while there is a cue */
+    describedby?: string;
     element?: HTMLDivElement;
   } = $props();
 
@@ -43,27 +49,43 @@
   // where the pointer last was over the cue (undefined once it left, or the caret took over): a scroll under a still
   // pointer brings another block under it, which lights up in turn
   let pointer: { x: number; y: number } | undefined;
+  // whether the arrow keys lit the track, until the pointer moves: a pointer event where it last was (or the first one
+  // the cue gets) is the browser's own, after a scroll moved the blocks under it, and leaves the key's track lit
+  let keyed = false;
+  // the pointer's last place over the cue, kept when it leaves or typing hands over
+  const moved = createMoveTracker();
   const onpointerover = (event: PointerEvent) => {
-    pointer = { x: event.clientX, y: event.clientY };
+    const at = { x: event.clientX, y: event.clientY };
+    if (!moved(at.x, at.y) && keyed) return;
+    keyed = false;
+    pointer = at;
     onhover(trackOf(event.target as Element));
   };
   const onpointermove = onpointerover;
   const onpointerleave = () => {
     pointer = undefined;
+    keyed = false;
     onhover(undefined);
   };
   const onscroll = () => {
     if (pointer) onhover(trackOf(document.elementFromPoint(pointer.x, pointer.y)));
-    // a reveal's smooth scroll only ever closes in on its target: farther from it, the box was scrolled by someone else
-    if (heading === undefined || !element) return;
-    const left = Math.abs(element.scrollTop - heading);
-    if (left > toGo + 1) heading = undefined;
-    else toGo = left;
+    scroll.onscroll();
   };
   /** Typing in the tracklist: its caret takes over, and the pointer here lights nothing until it moves again. */
   export function releasePointer() {
     pointer = undefined;
+    keyed = false;
     onhover(undefined);
+  }
+  /**
+   * The pointer moved outside the cue (over the tracklist): it ends a track the arrow keys lit, as a move over the cue
+   * does. True when it did
+   */
+  export function releaseKeys(): boolean {
+    if (!keyed) return false;
+    keyed = false;
+    onhover(undefined);
+    return true;
   }
 
   // Ctrl/Cmd+A selects the cue only, as in a text field, not the whole page; by the key's place too (`code`), for a
@@ -72,10 +94,57 @@
   const isSelectAll = ({ key, code }: KeyboardEvent) =>
     key.toLowerCase() === 'a' || (code === 'KeyA' && !/^[a-z]$/i.test(key));
   const onkeydown = (event: KeyboardEvent) => {
-    userScrolls();
+    const step = stepOf(event);
+    if (step && stepByKey(event, step)) return;
+    // ArrowDown or ArrowUp past the last or the first track scrolls the cue natively: a reveal under way ends at its
+    // target first, and the key's scroll goes on from there (stopped on the way, it would leave the lit block part
+    // hidden). Any other key stops a reveal where the box is, as the user's input does
+    if (step) scroll.finish();
+    else scroll.userScrolls();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !isSelectAll(event)) return;
     event.preventDefault();
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
+  };
+
+  // ArrowDown and ArrowUp step through the TRACK blocks (from the track lit, or the first or last in view), each lit
+  // here and in the tracklist and brought into view in both, as a hover does; past the first or the last track they
+  // scroll the cue, as the other keys (Page Up/Down, Home, End, Space) do, so its header and its end stay in reach, the
+  // track still lit. The key's track stays lit until the pointer moves (over the cue or the tracklist), or the cue
+  // loses focus
+  const stepOf = (event: KeyboardEvent): 1 | -1 | 0 =>
+    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      ? 0
+      : event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowUp'
+          ? -1
+          : 0;
+  const stepByKey = (event: KeyboardEvent, step: 1 | -1): boolean => {
+    if (!element) return false;
+    const style = getComputedStyle(element);
+    const top = scroll.viewTop(element) + parseFloat(style.paddingTop);
+    const view = {
+      top,
+      bottom: top + element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    };
+    const trackBlocks = [...element.querySelectorAll<HTMLElement>('[data-track]')].map(block => ({
+      track: Number(block.dataset.track),
+      top: block.offsetTop,
+      height: block.offsetHeight
+    }));
+    const track = stepTrack(active, step, trackBlocks, view);
+    if (track === undefined || track === active) return false;
+    event.preventDefault();
+    // the pointer lights nothing more until it moves (the scroll to come would bring another block under it)
+    keyed = true;
+    pointer = undefined;
+    onhover(track);
+    revealBlock(track);
+    return true;
+  };
+  // leaving the cue ends a track the keys lit, as a hover ending does
+  const onblur = () => {
+    releaseKeys();
   };
 
   // a copy from inside the cue is the cue's own text, character for character: the browser's own copy text matches it
@@ -91,74 +160,32 @@
     event.preventDefault();
   };
 
-  // lit from the tracklist: bring the block into view, by the shortest scroll of the cue's own box (never the page).
-  // Only when the track lit changed in the same update as a new request: what is lit changing for any other reason (a
-  // hover here ending, a paste) leaves the box where the user put it. `active` is an index: after an edit (new
-  // `tracks`) the same index can be another track, so new tracks count as a change too
-  let settled: number | undefined;
-  let settledTracks: readonly CueTrackSpan[] | undefined;
-  let handled = 0;
+  // lit from the tracklist: bring the block into view, by the shortest scroll of the cue's own box (never the page),
+  // measured from where a reveal's scroll under way is going (reveal-scroll.ts). Only when the track lit changed in the
+  // same update as a new request; `active` is an index: after an edit (new `tracks`) the same index can be another
+  // track, so new tracks count as a change too
+  const scroll = createRevealScroll(() => element);
+  const revealGate = createRevealGate();
   $effect(() => {
     const now = active;
-    if (reveal !== handled && (now !== settled || tracks !== settledTracks)) untrack(() => revealBlock(now));
-    handled = reveal;
-    settled = now;
-    settledTracks = tracks;
+    if (revealGate(reveal, [now, tracks])) untrack(() => revealBlock(now));
   });
-  // where a smooth scroll to a block lit before is taking the box, until it gets there: the next reveal is measured
-  // from there, not from the box's scrollTop on the way (which also lags behind the scroll under load). A block in
-  // view at that moment would else be left alone, and the scroll still under way would carry it out of view. Kept only
-  // where the browser tells the scroll's end (`scrollend`), and dropped when the user scrolls the box. A `scrollend`
-  // short of the target may be a replaced scroll's, with this one still on its way: the target goes only once the box
-  // stays put (this scroll cut short by one the box hears no input for: a script, find in page)
-  let heading: number | undefined;
-  // how far the box was from `heading` at its last scroll (counted from the first scroll on: the box's scrollTop lags,
-  // and a scroll replaced in another direction may still move it on for a frame)
-  let toGo = Infinity;
-  const onscrollend = () => {
-    const box = element;
-    const target = heading;
-    if (target === undefined || !box) return;
-    const at = box.scrollTop;
-    if (Math.abs(at - Math.min(target, box.scrollHeight - box.clientHeight)) < 1) heading = undefined;
-    else
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (heading === target && box.scrollTop === at) heading = undefined;
-        })
-      );
-  };
-  // the user scrolls the box (the wheel, a key, the scrollbar, a touch): a reveal's scroll still under way gives way to
-  // theirs (Chromium would carry on with it after the wheel or a scrollbar click), and its target goes with it
-  const userScrolls = () => {
-    if (heading === undefined || !element) return;
-    heading = undefined;
-    element.scrollTo({ top: element.scrollTop, behavior: 'instant' });
-  };
   function revealBlock(track: number | undefined) {
     if (track === undefined || !element) return;
     const block = element.querySelector<HTMLElement>(`[data-track="${track}"]`);
     if (!block) return;
     const style = getComputedStyle(element);
-    const top = revealScrollTop(
-      { scrollTop: heading ?? element.scrollTop, clientHeight: element.clientHeight },
+    scroll.reveal(
       { top: block.offsetTop, height: block.offsetHeight },
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
-    if (top === undefined) return;
-    // under a pixel away there is nothing to animate (and no scroll, so no end): an instant scroll still ends any
-    // smooth one under way
-    const smooth = !reducedMotion() && Math.abs(top - element.scrollTop) >= 1;
-    heading = smooth && 'onscrollend' in element ? top : undefined;
-    toGo = Infinity;
-    element.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
   }
 </script>
 
 <!-- the cue as text, coloured by core's tokens. Every value is a text node (never markup): the cue holds what the
      user typed. A focusable, named region: a screen reader reads its lines as plain text, and the keyboard scrolls it -->
 <!-- a box that scrolls must take keyboard focus (to scroll it, and select or copy its text); its listeners only light
-     a track up on hover and keep Ctrl/Cmd+A and copy to the cue's own text -->
+     a track up (on hover, or by ArrowUp/ArrowDown) and keep Ctrl/Cmd+A and copy to the cue's own text -->
 <!-- a known trade-off for the colours: the region has no caret, so from the keyboard only the whole cue can be selected
      (Ctrl/Cmd+A), or taken with Copy; the read-only textarea it replaced let Shift+arrows select a range -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -167,18 +194,19 @@
   bind:this={element}
   role="region"
   aria-labelledby="cue-label"
-  aria-describedby={cue ? undefined : 'cue-empty-hint'}
+  aria-describedby={cue ? describedby : 'cue-empty-hint'}
   tabindex="0"
   style:padding-bottom={paddingBottom}
   {onpointerover}
   {onpointermove}
   {onpointerleave}
   {onscroll}
-  {onscrollend}
-  onwheel={userScrolls}
-  onpointerdown={userScrolls}
-  ontouchstart={userScrolls}
+  onscrollend={scroll.onscrollend}
+  onwheel={scroll.userScrolls}
+  onpointerdown={scroll.userScrolls}
+  ontouchstart={scroll.userScrolls}
   {onkeydown}
+  {onblur}
   {oncopy}
 >
   <!-- no whitespace between the tags: the box shows its text nodes as they are, newlines included. Only those newlines

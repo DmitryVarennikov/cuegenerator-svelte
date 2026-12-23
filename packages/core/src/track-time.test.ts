@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cueGeneratorFactory } from './cue-generator';
-import { cueTimeToDisplay } from './track-time';
+import { cueTimeToDisplay, cueTrackNumber } from './track-time';
 
 describe('cueTimeToDisplay', () => {
   it('drops the frames', () => {
@@ -21,5 +21,23 @@ describe('cueTimeToDisplay', () => {
     });
     expect(tracks.map((span) => cueTimeToDisplay(span.time))).toStrictEqual(['00:00', '05:12', '112:04']);
     expect(cue).toContain('INDEX 01 112:04:33');
+  });
+});
+
+describe('cueTrackNumber', () => {
+  it('writes two digits at least', () => {
+    expect([1, 9, 10, 99, 104].map(cueTrackNumber)).toStrictEqual(['01', '09', '10', '99', '104']);
+  });
+  it("is the number after TRACK in the cue, for each track's span", () => {
+    const { cue, tracks } = cueGeneratorFactory().createWithDiagnostics({
+      performer: 'P',
+      title: 'T',
+      fileName: 'f.mp3',
+      fileType: 'MP3',
+      trackList: Array.from({ length: 12 }, (_, i) => `Song ${i} ${i}:00`).join('\n'),
+      regionsList: '',
+    });
+    const lines = cue.split('\n');
+    for (const span of tracks) expect(lines[span.cueStartLine]).toBe(`  TRACK ${cueTrackNumber(span.track)} AUDIO`);
   });
 });

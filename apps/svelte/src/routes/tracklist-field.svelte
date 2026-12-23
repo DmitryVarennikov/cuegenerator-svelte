@@ -1,8 +1,7 @@
 <script module lang="ts">
   import { untrack } from 'svelte';
-  import { lineAtOffset, revealScrollTop } from '../cue-view';
-
-  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  import { createMoveTracker, lineAtOffset } from '../cue-view';
+  import { createRevealGate, createRevealScroll } from '../reveal-scroll';
 </script>
 
 <script lang="ts">
@@ -12,8 +11,10 @@
     litLine,
     reveal = 0,
     onpointerline,
+    onpointermoved,
     oncaretline,
-    ontype
+    ontype,
+    describedby
   }: {
     value?: string;
     placeholder?: string;
@@ -28,6 +29,8 @@
      * pointer leaves, or a key or an edit hands over to the caret (until the pointer moves again)
      */
     onpointerline: (line: number | undefined) => void;
+    /** the pointer moved over the field (never a scroll under a still pointer, nor the browser's event for one) */
+    onpointermoved?: () => void;
     /**
      * the line the caret is on, or undefined when the field loses focus; `reveal` is false for a paste, whose caret
      * lights its track but must not scroll the cue
@@ -35,6 +38,8 @@
     oncaretline: (line: number | undefined, reveal: boolean) => void;
     /** a key or an edit in the field: the caret takes over from the pointer, here and over the cue */
     ontype?: () => void;
+    /** the id of what describes the field (the track lit) */
+    describedby?: string;
   } = $props();
 
   let textarea: HTMLTextAreaElement | undefined = $state();
@@ -50,10 +55,14 @@
   };
   // where the pointer last was over the field (undefined once it left, or the caret took over)
   let pointer: { x: number; y: number } | undefined;
+  // the pointer's last place over the field, kept when it leaves or typing hands over: a pointer event there (or the
+  // first one the field gets) is the browser's own, after a scroll under a still pointer, and no move
+  const moved = createMoveTracker();
   const onscroll = () => {
     syncScroll();
     // a scroll under a still pointer (the wheel) brings another line under it
     if (pointer) onpointerline(lineAtY(pointer.y));
+    scroll.onscroll();
   };
   const measure = () => {
     if (!textarea) return;
@@ -91,6 +100,7 @@
   };
   const onpointermove = (event: PointerEvent) => {
     pointer = { x: event.clientX, y: event.clientY };
+    if (moved(pointer.x, pointer.y)) onpointermoved?.();
     onpointerline(lineAtY(event.clientY));
   };
   const onpointerleave = () => {
@@ -126,6 +136,7 @@
   // next frame
   const followNextFrame = () => requestAnimationFrame(follow);
   const onkeydown = () => {
+    scroll.userScrolls();
     handOver();
     followNextFrame();
   };
@@ -135,27 +146,24 @@
     caret(inputType !== 'insertFromPaste' && inputType !== 'insertFromDrop');
   };
 
-  // lit from the cue: bring the line into view, by the shortest scroll of the textarea (the backdrop follows). Only
-  // when the line lit changed in the same update as a new request, as the cue does
-  let settled: number | undefined;
-  let handled = 0;
+  // lit from the cue: bring the line into view, by the shortest scroll of the textarea (the backdrop follows), as the
+  // cue does (reveal-scroll.ts): measured from where a reveal's scroll under way is going, and only when the line lit
+  // changed in the same update as a new request
+  const scroll = createRevealScroll(() => textarea);
+  const revealGate = createRevealGate();
   $effect(() => {
     const now = litLine;
-    if (reveal !== handled && now !== settled) untrack(() => revealLine(now));
-    handled = reveal;
-    settled = now;
+    if (revealGate(reveal, [now])) untrack(() => revealLine(now));
   });
   function revealLine(lit: number | undefined) {
     if (lit === undefined || !textarea || !backdrop) return;
     const line = backdrop.children[lit] as HTMLElement | undefined;
     if (!line) return;
     const style = getComputedStyle(textarea);
-    const top = revealScrollTop(
-      textarea,
+    scroll.reveal(
       { top: line.offsetTop, height: line.offsetHeight },
       { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
     );
-    if (top !== undefined) textarea.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
   }
 </script>
 
@@ -167,10 +175,15 @@
     name="trackList"
     id="trackList"
     autocomplete="off"
+    aria-describedby={describedby}
     {placeholder}
     bind:this={textarea}
     bind:value
     {onscroll}
+    onscrollend={scroll.onscrollend}
+    onwheel={scroll.userScrolls}
+    onpointerdown={scroll.userScrolls}
+    ontouchstart={scroll.userScrolls}
     {onpointermove}
     {onpointerleave}
     {onkeydown}

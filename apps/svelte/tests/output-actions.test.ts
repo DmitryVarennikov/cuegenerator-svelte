@@ -138,10 +138,12 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
       'fileType',
       'performer',
       'regionsList',
+      'saveSource',
       'title',
       'trackList'
     ].sort()
   );
+  expect(body.saveSource).toBe('copy');
   await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 43 cues made');
   await expect(restoreButton(page)).toBeEnabled();
 
@@ -152,7 +154,7 @@ test('Copy puts exactly the cue on the clipboard, says "Copied" for about 2 s an
   expect(posts).toHaveLength(1);
 });
 
-test('Copy and Download post the same body for the same cue', async ({ page }) => {
+test('Copy and Download post the same body for the same cue, but for saveSource', async ({ page }) => {
   await page.goto('/');
   await fillForm(page);
   const [copied] = await Promise.all([page.waitForRequest(isCounterPost), copyButton(page).click()]);
@@ -166,7 +168,8 @@ test('Copy and Download post the same body for the same cue', async ({ page }) =
   ]);
   const a = copied.postDataJSON();
   const b = downloaded.postDataJSON();
-  expect({ ...b, title: a.title, cue: a.cue }).toEqual(a);
+  expect([a.saveSource, b.saveSource]).toEqual(['copy', 'download']);
+  expect({ ...b, title: a.title, cue: a.cue, saveSource: a.saveSource }).toEqual(a);
 });
 
 test('copy then download of the same cue posts it once', async ({ page }) => {
@@ -191,28 +194,71 @@ test('when the clipboard refuses, Copy says so and saves nothing', async ({ page
   await expect(page.getByTestId('cues-counter')).toMatchAriaSnapshot('- paragraph: 42 cues made');
 });
 
-test('at 800x900 (two narrow columns) the copy failure stays on one line inside the header', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 900 });
-  await refuseClipboard(page);
-  await page.goto('/');
-  await fillForm(page);
-  const headerBefore = await box(page, '.output-header');
-  const cueBefore = await box(page, '#cue');
-  await copyButton(page).click();
-  const text = page.locator('.status-text');
-  await expect(text).toHaveText('Couldn’t copy. Select the text instead.');
-  // the whole text for the live region and on hover, however much of it fits
-  await expect(text).toHaveAttribute('title', 'Couldn’t copy. Select the text instead.');
+for (const width of [390, 761, 800, 900, 1024, 1440]) {
+  test(`at ${width}x900 the copy failure shows whole, in the output column, clear of the buttons, moving nothing`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await refuseClipboard(page);
+    await page.goto('/');
+    await fillForm(page);
+    await expect(summary(page)).toHaveText('5 tracks · last at 23:55');
+    const headerBefore = await box(page, '.output-header');
+    const cueBefore = await box(page, '#cue');
+    await copyButton(page).click();
+    const text = page.locator('.status-text');
+    await expect(text).toHaveText('Couldn’t copy. Select the text instead.');
+    // its entrance over
+    await expect.poll(() => text.evaluate(el => el.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
 
-  const header = await box(page, '.output-header');
-  const status = await box(page, '.status-text');
-  expect(header).toEqual(headerBefore);
-  expect(await box(page, '#cue')).toEqual(cueBefore);
-  expect(status.y).toBeGreaterThanOrEqual(header.y);
-  expect(status.y + status.height).toBeLessThanOrEqual(header.y + header.height);
-  expect(status.x).toBeGreaterThanOrEqual(header.x);
-  expect(status.x + status.width).toBeLessThanOrEqual((await box(page, '.btn-copy-cue')).x);
-});
+    // whole: nothing cut, by the text's own box or any box around it
+    const cut = await text.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const clippedBy: string[] = [];
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const r = up.getBoundingClientRect();
+        if (rect.left < r.left || rect.right > r.right || rect.top < r.top || rect.bottom > r.bottom)
+          clippedBy.push(up.className);
+      }
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        textOverflow: getComputedStyle(el).textOverflow,
+        clippedBy,
+        inViewport: rect.left >= 0 && rect.right <= window.innerWidth
+      };
+    });
+    expect(cut).toEqual({ overflow: 0, textOverflow: 'clip', clippedBy: [], inViewport: true });
+
+    // in the output column, inside the header, and clear of the buttons: beside them, or on a line below them
+    const status = await box(page, '.status-text');
+    const header = await box(page, '.output-header');
+    const column = await box(page, '.panel-right');
+    const copy = await box(page, '.btn-copy-cue');
+    const download = await box(page, '.btn-save-cue');
+    expect(status.x).toBeGreaterThanOrEqual(column.x);
+    expect(status.x + status.width).toBeLessThanOrEqual(column.x + column.width);
+    expect(status.y).toBeGreaterThanOrEqual(header.y);
+    expect(status.y + status.height).toBeLessThanOrEqual(header.y + header.height);
+    for (const button of [copy, download]) {
+      const apart =
+        status.x + status.width <= button.x ||
+        status.x >= button.x + button.width ||
+        status.y >= button.y + button.height ||
+        status.y + status.height <= button.y;
+      expect(apart).toBe(true);
+    }
+    // on one line: the header is wide enough beside the buttons, or it gives the status a line of its own
+    const lineHeight = await text.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+    expect(status.height).toBeLessThan(lineHeight * 1.5);
+    // the cue still starts level with the first field, whatever the header's layout
+    if (width > 760) expect((await box(page, '#cue')).y).toBe((await box(page, '#performer')).y);
+    // and showing it moved nothing: the header and the cue are where they were
+    expect(header).toEqual(headerBefore);
+    expect(await box(page, '#cue')).toEqual(cueBefore);
+  });
+}
 
 test('without the Clipboard API (an insecure context), Copy says so and saves nothing', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
@@ -401,7 +447,9 @@ test('the empty cue shows what to do and a dimmed example, gone once there is a 
 
   await page.getByLabel('Performer:').fill('Various');
   await expect(empty).toHaveCount(0);
-  await expect(page.locator('#cue')).not.toHaveAttribute('aria-describedby');
+  // the hint goes with it: the cue is described by the track lit instead, nothing while none is
+  await expect(page.locator('#cue')).toHaveAttribute('aria-describedby', 'linked-track');
+  await expect(page.locator('#cue')).toHaveAccessibleDescription('');
 });
 
 test('the cue looks read-only by its surface and cursor, with no read-only image', async ({ page }) => {

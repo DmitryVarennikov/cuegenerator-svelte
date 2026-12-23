@@ -4,7 +4,7 @@
   import { cueStore } from '../stores';
   import type { CueInputState } from '../types';
   import { exampleCueInput, placeholders } from '../examples';
-  import { trackSummary } from '../track-summary';
+  import { linkedTrackDescription, trackSummary } from '../track-summary';
   import { tracksBySourceLine } from '../cue-view';
   import OutputHeader from './output-header.svelte';
   import TimingWarning from './timing-warning.svelte';
@@ -44,6 +44,9 @@
   const listLine = $derived(listPointerLine ?? caretLine);
   const active = $derived(cueHover ?? (listLine === undefined ? undefined : trackAtLine.get(listLine)));
   const litLine = $derived(active === undefined ? undefined : output.tracks[active]?.sourceLine);
+  // describes the tracklist and the cue (aria-describedby): read with either when it gets focus, never announced as it
+  // changes (not a live region: the pointer and the keys change it often)
+  const linkedTrack = $derived(linkedTrackDescription(active === undefined ? undefined : output.tracks[active]));
   // each side scrolls to what is lit only when an interaction on the other side lit it: these count those interactions
   // (the tracklist's caret, typed or moved but not pasted, and its pointer onto another line; a hover onto another
   // block). A hover ending, or a paste, changes what is lit without asking either side to scroll
@@ -65,6 +68,11 @@
   };
   // typing in the tracklist: its caret takes over from the pointer over the cue too
   let cueView: ReturnType<typeof CueView> | undefined = $state();
+  // the pointer moving over the tracklist ends a track the arrow keys lit in the cue: the line under it lights up, and
+  // its block comes into view (the line may be the one the pointer already lit, under the key's track)
+  const onpointermoved = () => {
+    if (cueView?.releaseKeys()) revealInCue++;
+  };
 
   $effect(() => {
     cueStore.set({
@@ -141,7 +149,9 @@
       {litLine}
       reveal={revealInList}
       {onpointerline}
+      {onpointermoved}
       {oncaretline}
+      describedby="linked-track"
       ontype={() => cueView?.releasePointer()}
     />
     <label for="regionsList">Timings: <sup><a target="_blank" href="/help">Help</a></sup></label>
@@ -163,8 +173,11 @@
         {active}
         reveal={revealInCue}
         {onhover}
+        describedby="linked-track"
         paddingBottom={warningHeight ? `calc(${warningHeight}px + 0.5rem)` : undefined}
       />
+      <!-- text, never markup: the track's number and time only -->
+      <span id="linked-track" class="visually-hidden">{linkedTrack}</span>
       {#if !cue}
         <!-- the empty cue: what to do, and a dimmed example of what comes out (decorative: not the cue's text) -->
         <div class="empty" data-testid="cue-empty">
@@ -214,6 +227,19 @@
     display: flex;
     align-items: center;
     min-height: var(--control-height);
+  }
+  /* the columns are as wide as each other: where the cue's header is too narrow for its copy status beside the actions
+     (output-header.svelte, the same 31rem), it adds a line under them; the toolbar keeps the same room under its row,
+     so the fields still start level with the cue */
+  .panel-left {
+    container-type: inline-size;
+  }
+  @media (min-width: 761px) {
+    @container (width < 31rem) {
+      .toolbar {
+        padding-bottom: calc(0.25rem + 1.25 * var(--font-size-small));
+      }
+    }
   }
   .panel-right {
     grid-template-rows: auto minmax(0, 1fr);
