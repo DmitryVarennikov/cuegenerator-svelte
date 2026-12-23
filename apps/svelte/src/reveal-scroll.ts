@@ -10,6 +10,12 @@ export type ScrollBox = Pick<HTMLElement, 'scrollTop' | 'clientHeight' | 'scroll
 
 /** Without `scrollend`, a reveal's scroll is taken as over once no scroll event has come for this long. */
 export const REVEAL_QUIET_MS = 150;
+/**
+ * Without `scrollend`, a reveal whose scroll has sent no scroll event yet is taken as over after this long (a scroll
+ * that never starts). Longer than `REVEAL_QUIET_MS`: on a busy main thread the first scroll event can come later than
+ * that, and the target dropped before it would bring back the race it is kept for.
+ */
+export const REVEAL_START_MS = 500;
 
 export type RevealScrollOptions = {
   /** prefers-reduced-motion: the box jumps instead of scrolling smoothly */
@@ -38,7 +44,7 @@ const defaultFrame = (callback: () => void) => void requestAnimationFrame(callba
  * - once the scroll is over. Where the browser tells (`scrollend`): a `scrollend` short of the target may be a replaced
  *   scroll's, with this one still on its way, so the target goes only once the box stays put for two frames (this
  *   scroll cut short by one the box hears no input for: a script, find in page). Without `scrollend`: once the box is
- *   at the target, or no scroll event has come for `REVEAL_QUIET_MS`.
+ *   at the target, or no scroll event has come for `REVEAL_QUIET_MS` (or, before the first one, for `REVEAL_START_MS`).
  */
 export function createRevealScroll(getBox: () => ScrollBox | undefined, options: RevealScrollOptions = {}) {
   const { reducedMotion = defaultReducedMotion, hasScrollEnd = defaultHasScrollEnd, frame = defaultFrame } = options;
@@ -54,10 +60,10 @@ export function createRevealScroll(getBox: () => ScrollBox | undefined, options:
     clearTimeout(quiet);
     quiet = undefined;
   };
-  // without scrollend: the scroll is over once no scroll event comes for a while
-  const waitForQuiet = () => {
+  // without scrollend: the scroll is over once no scroll event comes for `ms`
+  const waitForQuiet = (ms: number) => {
     clearTimeout(quiet);
-    quiet = setTimeout(arrive, REVEAL_QUIET_MS);
+    quiet = setTimeout(arrive, ms);
   };
 
   /** The scrollTop the box shows, or is on its way to: what is in view is judged from there. */
@@ -85,7 +91,7 @@ export function createRevealScroll(getBox: () => ScrollBox | undefined, options:
       arrive();
       heading = smooth ? target : undefined;
       toGo = Infinity;
-      if (smooth && !hasScrollEnd(box)) waitForQuiet();
+      if (smooth && !hasScrollEnd(box)) waitForQuiet(REVEAL_START_MS);
       box.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'instant' });
     },
     onscroll() {
@@ -96,7 +102,7 @@ export function createRevealScroll(getBox: () => ScrollBox | undefined, options:
       toGo = left;
       if (hasScrollEnd(box)) return;
       if (left < 1) arrive();
-      else waitForQuiet();
+      else waitForQuiet(REVEAL_QUIET_MS);
     },
     onscrollend() {
       const box = getBox();
@@ -116,6 +122,17 @@ export function createRevealScroll(getBox: () => ScrollBox | undefined, options:
       if (heading === undefined || !box) return;
       arrive();
       box.scrollTo({ top: box.scrollTop, behavior: 'instant' });
+    },
+    /**
+     * A key the browser scrolls the box by while a reveal's scroll is under way: the reveal ends at once at its target
+     * (the box jumps there), so the key's scroll goes on from there, not from where the reveal's scroll was on the way.
+     */
+    finish() {
+      const box = getBox();
+      const target = heading;
+      if (target === undefined || !box) return;
+      arrive();
+      box.scrollTo({ top: target, behavior: 'instant' });
     }
   };
 }

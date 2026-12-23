@@ -94,8 +94,13 @@
   const isSelectAll = ({ key, code }: KeyboardEvent) =>
     key.toLowerCase() === 'a' || (code === 'KeyA' && !/^[a-z]$/i.test(key));
   const onkeydown = (event: KeyboardEvent) => {
-    if (stepByKey(event)) return;
-    scroll.userScrolls();
+    const step = stepOf(event);
+    if (step && stepByKey(event, step)) return;
+    // ArrowDown or ArrowUp past the last or the first track scrolls the cue natively: a reveal under way ends at its
+    // target first, and the key's scroll goes on from there (stopped on the way, it would leave the lit block part
+    // hidden). Any other key stops a reveal where the box is, as the user's input does
+    if (step) scroll.finish();
+    else scroll.userScrolls();
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !isSelectAll(event)) return;
     event.preventDefault();
     window.getSelection()?.selectAllChildren(event.currentTarget as HTMLElement);
@@ -106,9 +111,16 @@
   // scroll the cue, as the other keys (Page Up/Down, Home, End, Space) do, so its header and its end stay in reach, the
   // track still lit. The key's track stays lit until the pointer moves (over the cue or the tracklist), or the cue
   // loses focus
-  const stepByKey = (event: KeyboardEvent): boolean => {
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !element) return false;
+  const stepOf = (event: KeyboardEvent): 1 | -1 | 0 =>
+    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      ? 0
+      : event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowUp'
+          ? -1
+          : 0;
+  const stepByKey = (event: KeyboardEvent, step: 1 | -1): boolean => {
+    if (!element) return false;
     const style = getComputedStyle(element);
     const top = scroll.viewTop(element) + parseFloat(style.paddingTop);
     const view = {

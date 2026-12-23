@@ -1230,6 +1230,33 @@ test('at the first or the last track, ArrowUp or ArrowDown scrolls the cue on, t
   await expect(linkedLines(page)).toHaveCount(1);
 });
 
+for (const mode of scrollEndModes) {
+  test(`${mode.name}, ArrowDown at the last track while its block's reveal is under way scrolls on from where the reveal was going: the block ends wholly in view`, async ({
+    page
+  }) => {
+    await mode.setUp(page);
+    await sixtyTracksAtTop(page);
+    await page.mouse.move(5, 5);
+    await cueBox(page).focus();
+    // the keys walk to track 59 with no motion (each reveal a jump): track 60's block is below the view
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (let i = 0; i < 59; i++) await page.keyboard.press('ArrowDown');
+    await expect(block(page, 58)).toHaveClass(/linked/);
+    await settledScrollTop(page);
+    expect((await inCueView(page)).tracks).not.toContain(59);
+
+    // motion back on: ArrowDown lights track 60 and sets off its block's smooth reveal; ArrowDown again, at the last
+    // track and before that reveal is over, scrolls the cue on natively
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(block(page, 59)).toHaveClass(/linked/);
+    await settledScrollTop(page, '#cue', mode.quietMs);
+    expect((await inCueView(page)).tracks).toContain(59);
+    await expect(linkedBlocks(page)).toHaveCount(1);
+  });
+}
+
 test('the tracklist and the cue are described by the track lit, "Linked: TRACK 03, 09:47"; not a live region', async ({
   page
 }) => {

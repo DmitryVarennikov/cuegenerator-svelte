@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REVEAL_QUIET_MS, createRevealGate, createRevealScroll, type ScrollBox } from './reveal-scroll';
+import {
+  REVEAL_QUIET_MS,
+  REVEAL_START_MS,
+  createRevealGate,
+  createRevealScroll,
+  type ScrollBox
+} from './reveal-scroll';
 
 /** A box 100px tall over 1000px of content, at `scrollTop`; scrollTo records each call (and jumps when instant). */
 function fakeBox(scrollTop = 0) {
@@ -71,6 +77,7 @@ describe('createRevealScroll', () => {
     reveal.onscroll();
     reveal.onscrollend();
     reveal.userScrolls();
+    reveal.finish();
     expect(reveal.heading).toBeUndefined();
   });
 
@@ -124,6 +131,19 @@ describe('createRevealScroll', () => {
     reveal.userScrolls();
     expect(calls).toHaveLength(2);
     expect(box.scrollTop).toBe(300);
+  });
+
+  it('a key the browser scrolls by finishes the reveal: the box jumps to its target, which it drops', () => {
+    const { box, calls, reveal, scrollTo } = setup();
+    reveal.reveal(item(900));
+    scrollTo(300);
+    reveal.finish();
+    expect(calls.at(-1)).toEqual({ top: 820, behavior: 'instant' });
+    expect(box.scrollTop).toBe(820);
+    expect(reveal.heading).toBeUndefined();
+    // and nothing more once there is no reveal under way
+    reveal.finish();
+    expect(calls).toHaveLength(2);
   });
 
   describe('with scrollend', () => {
@@ -209,19 +229,34 @@ describe('createRevealScroll', () => {
       expect(reveal.heading).toBeUndefined();
     });
 
-    it('ends a reveal whose scroll never starts', () => {
+    it('keeps the target past a quiet spell while the scroll has not started (its first scroll event late, on a busy thread)', () => {
+      const { reveal, scrollTo } = setup({ scrollEnd: false });
+      reveal.reveal(item(900));
+      vi.advanceTimersByTime(200);
+      expect(reveal.heading).toBe(820);
+      // from the first scroll event on, a quiet spell ends it
+      scrollTo(300);
+      vi.advanceTimersByTime(REVEAL_QUIET_MS - 1);
+      expect(reveal.heading).toBe(820);
+      vi.advanceTimersByTime(1);
+      expect(reveal.heading).toBeUndefined();
+    });
+
+    it('ends a reveal whose scroll never starts, after the start grace', () => {
       const { reveal } = setup({ scrollEnd: false });
       reveal.reveal(item(900));
-      vi.advanceTimersByTime(REVEAL_QUIET_MS);
+      vi.advanceTimersByTime(REVEAL_START_MS - 1);
+      expect(reveal.heading).toBe(820);
+      vi.advanceTimersByTime(1);
       expect(reveal.heading).toBeUndefined();
     });
 
     it('a newer reveal’s quiet spell is its own: the older one’s timer does not end it', () => {
       const { reveal, scrollTo } = setup({ scrollEnd: false });
       reveal.reveal(item(900));
-      vi.advanceTimersByTime(REVEAL_QUIET_MS - 10);
+      vi.advanceTimersByTime(REVEAL_START_MS - 10);
       reveal.reveal(item(950));
-      vi.advanceTimersByTime(REVEAL_QUIET_MS - 10);
+      vi.advanceTimersByTime(REVEAL_START_MS - 10);
       expect(reveal.heading).toBe(870);
       scrollTo(100);
       vi.advanceTimersByTime(REVEAL_QUIET_MS);
