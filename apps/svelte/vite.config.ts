@@ -49,7 +49,7 @@ export default defineConfig({
       // the current coverage rounded down: v8 counts the same on every run, so any real drop fails. Raise them with it.
       thresholds: {
         statements: 98,
-        branches: 96,
+        branches: 97,
         functions: 98,
         lines: 99
       }
