@@ -870,7 +870,9 @@ for (const mode of scrollEndModes) {
     await mode.setUp(page);
     await sixtyTracksAtTop(page);
     const textarea = page.getByLabel('Tracklist:');
+    // the tracklist still, at its top: the pointer put on a line below stays on that line
     await textarea.evaluate(el => (el.scrollTop = 0));
+    expect(await settledListScrollTop(page)).toBe(0);
     if (mode.name === 'without scrollend')
       expect(
         await page.evaluate(() => ['#cue', '#trackList'].map(s => 'onscrollend' in document.querySelector(s)!))
