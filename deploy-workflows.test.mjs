@@ -185,7 +185,10 @@ export const unboundedJobs = workflow =>
     .filter(([, job]) => !/^ {4}timeout-minutes: \d+\s*(?:#.*)?$/m.test(code(job)))
     .map(([id]) => id);
 
-const revalidated = '!/@(_app/immutable/**|api|api/**)';
+// The pages, and the one Hosting answers a missing file with: without its own rule that 404 goes out under the hashed
+// files' header, and a browser keeps it for a year. Not one rule for everything else: it would replace the
+// Cache-Control the API function sends.
+const revalidated = ['/', '/help', '/404*'];
 
 /** What firebase.json's Hosting config lets a browser keep too long; empty when nothing. */
 export function cacheProblems(firebaseJson) {
@@ -194,10 +197,12 @@ export function cacheProblems(firebaseJson) {
     const cacheControl = source =>
       site.headers?.find(h => h.source === source)?.headers.find(({ key }) => key.toLowerCase() === 'cache-control')
         ?.value ?? '';
-    // Everything but the hashed files, not a list of pages: the rule also has to cover the page Hosting answers a missing
-    // file with, or that 404 goes out under the hashed files' own header and a browser keeps it for a year.
-    // Not the API either: a rule here replaces the Cache-Control the API function sends.
-    if (!cacheControl(revalidated).includes('no-cache')) problems.push(`${revalidated}: not served no-cache`);
+    for (const page of revalidated) {
+      if (!cacheControl(page).includes('no-cache')) problems.push(`${page}: not served no-cache`);
+    }
+    if (site.headers?.some(({ source }) => source.startsWith('!'))) {
+      problems.push("a header rule for all but some paths: it replaces the API's own headers");
+    }
     if (site.rewrites?.some(({ source, destination }) => destination && source !== '!/_app/**')) {
       problems.push('a rewrite answers a missing build file with a page: its source must be !/_app/**');
     }
@@ -499,13 +504,19 @@ test('a job without its own time limit fails', () => {
 test('the Hosting config of before December 2026 fails: default caching, every path rewritten', () => {
   const before = { hosting: [{ site: 's', rewrites: [{ source: '**', destination: '/index.html' }] }] };
   assert.deepEqual(cacheProblems(before), [
-    `${revalidated}: not served no-cache`,
+    ...revalidated.map(page => `${page}: not served no-cache`),
     'a rewrite answers a missing build file with a page: its source must be !/_app/**'
   ]);
 });
 
-test('a no-cache rule for the pages alone fails: the 404 of a missing build file would be kept for a year', () => {
-  const noCache = [{ key: 'Cache-Control', value: 'no-cache' }];
-  const pages = { headers: ['/', '/help'].map(source => ({ source, headers: noCache })) };
-  assert.deepEqual(cacheProblems({ hosting: [pages] }), [`${revalidated}: not served no-cache`]);
-});
+const noCache = source => ({ source, headers: [{ key: 'Cache-Control', value: 'no-cache' }] });
+
+test('no rule for the 404 page fails: a missing build file would be kept for a year', () =>
+  assert.deepEqual(cacheProblems({ hosting: [{ headers: [noCache('/'), noCache('/help')] }] }), [
+    '/404*: not served no-cache'
+  ]));
+
+test('a header rule for all but some paths fails: it reaches the API', () =>
+  assert.deepEqual(cacheProblems({ hosting: [{ headers: [...revalidated, '!/_app/immutable/**'].map(noCache) }] }), [
+    "a header rule for all but some paths: it replaces the API's own headers"
+  ]));
