@@ -9,6 +9,8 @@ The root scripts (`lint`, `check`, `test`, `format`, `build`, `pre-deploy`, `dev
 - Node is pinned in `.nvmrc` at the repo root: run `nvm use` there before `npm ci` or any script. Both GitHub workflows read it too (`actions/setup-node` `node-version-file: .nvmrc`).
 - The floor is the root `package.json` `engines.node`, the highest any dependency declares (the `@firebase/*` packages); the root `.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails with `EBADENGINE` instead of warning.
 - Node only builds and tests the site; the deployed site is static (SvelteKit `adapter-static` on Firebase Hosting).
+- `overrides` in the root `package.json` puts `glob` 14 under all of `firebase-tools`: its `archiver-utils` and `exegesis` still ask for `glob` 10, which has open advisories (and brings a `minimatch` that has too). Remove it once `npm audit` stays clean without it. Never run `npm audit fix --force`: it downgrades `firebase-tools`, the CLI that deploys the site.
+- `allowScripts` there denies the dependencies' install scripts (npm 12 blocks unreviewed ones by default); nothing here needs them. When `npm ci` names a new package, read its script, then deny or approve it: `npm install-scripts deny <package>`. The root `postinstall` is not affected.
 
 ## Deploys
 
