@@ -48,6 +48,12 @@ const catalog: Entry[] = [
     trackList: '1. Artist - One (3:45)\n2. Artist - Two (4:10)\n3. Artist - Three (2:50)',
   },
   { name: 'lengths that go backwards', trackList: 'A - One 3:30\nB - Two 4:10\nC - Three 2:05' },
+  { name: 'lengths with a track of 15:00 or more', trackList: 'A - One 4:11\nB - Two 15:03\nC - Three 3:32' },
+  {
+    name: 'start times past 15:00 with one typo',
+    trackList:
+      '0:30 A - One\n4:10 B - Two\n8:20 C - Three\n12:05 D - Four\n16:40 E - Five\n2:15 F - Six\n24:30 G - Seven',
+  },
   {
     name: 'lengths under a Timings box',
     trackList: 'A - One 3:30\nB - Two 4:10\nC - Three 2:05',

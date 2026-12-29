@@ -1,0 +1,43 @@
+### start times past 15:00 with one typo
+tracklist:
+  | 0:30 A - One
+  | 4:10 B - Two
+  | 8:20 C - Three
+  | 12:05 D - Four
+  | 16:40 E - Five
+  | 2:15 F - Six
+  | 24:30 G - Seven
+diagnostics: {"timingWarning":"backwards","durationsConverted":false,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 00 00:00:00
+  |     INDEX 01 00:30:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:10:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 08:20:00
+  |   TRACK 04 AUDIO
+  |     PERFORMER "D"
+  |     TITLE "Four"
+  |     INDEX 01 12:05:00
+  |   TRACK 05 AUDIO
+  |     PERFORMER "E"
+  |     TITLE "Five"
+  |     INDEX 01 16:40:00
+  |   TRACK 06 AUDIO
+  |     PERFORMER "F"
+  |     TITLE "Six"
+  |     INDEX 01 02:15:00
+  |   TRACK 07 AUDIO
+  |     PERFORMER "G"
+  |     TITLE "Seven"
+  |     INDEX 01 24:30:00

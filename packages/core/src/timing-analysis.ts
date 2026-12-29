@@ -1,8 +1,13 @@
 import type { ParsedTrackList, TimingWarning } from './types';
 
 const FRAMES_PER_SECOND = 75;
-// a pasted track length is shorter than this; longer values are start times
-const MAX_TRACK_LENGTH_SECONDS = 15 * 60;
+// most tracks are shorter than this; a list with longer times is more likely to be start times, unless it passes both
+// limits below: lengths jump up and down, start times rarely drop (a typo, the next disc)
+const LONG_TRACK_SECONDS = 15 * 60;
+// the largest share of the times that may be long tracks
+const MAX_LONG_TRACK_SHARE = 0.5;
+// the largest share of the steps between neighbouring tracks that may go backwards in start times; lengths have more
+const MAX_START_TIME_BACKWARD_STEP_SHARE = 0.25;
 
 // "mm:ss:ff" (minutes may go past 99) to frames
 const toFrames = (time: string): number => {
@@ -10,11 +15,13 @@ const toFrames = (time: string): number => {
   return (mn * 60 + sc) * FRAMES_PER_SECOND + fr;
 };
 
-const goesBackwards = (frames: number[]) => frames.some((value, i) => i > 0 && value < frames[i - 1]);
+const countBackwardSteps = (frames: number[]) => frames.filter((value, i) => i > 0 && value < frames[i - 1]).length;
 
 /**
  * Whether the times of a track list are track lengths rather than start times:
- * (a) every line has a time, none is 15:00 or more, and the list goes backwards at least once; or
+ * (a) every line has a time and the list goes backwards: at least once when all times are under 15:00; when some are
+ *     15:00 or more, in more than a quarter of the steps between neighbouring tracks, and at most half of the times
+ *     may be that long; or
  * (b) every line ends with a time in brackets: "Title (4:38)", "Title [4:38]".
  * Never for fewer than 2 tracks, and never when a time is 0:00: a track length is never 0:00
  * (that also rules out a line without a time, which gets 0:00).
@@ -24,7 +31,14 @@ export const looksLikeTrackLengths = (tracks: ParsedTrackList): boolean => {
   if (tracks.length < 2 || frames.some((value) => value === 0)) return false;
   if (tracks.every((track) => track.timeInBrackets)) return true;
 
-  return frames.every((value) => value < MAX_TRACK_LENGTH_SECONDS * FRAMES_PER_SECOND) && goesBackwards(frames);
+  const backwardSteps = countBackwardSteps(frames);
+  const longTracks = frames.filter((value) => value >= LONG_TRACK_SECONDS * FRAMES_PER_SECOND).length;
+  if (longTracks === 0) return backwardSteps > 0;
+
+  return (
+    longTracks / frames.length <= MAX_LONG_TRACK_SHARE &&
+    backwardSteps / (frames.length - 1) > MAX_START_TIME_BACKWARD_STEP_SHARE
+  );
 };
 
 /**
@@ -50,6 +64,6 @@ export const timingWarning = (times: string[]): TimingWarning => {
   const frames = times.map(toFrames);
   if (frames.every((value) => value === 0)) return 'missing';
   if (frames.some((value, i) => i > 0 && value === 0)) return 'partial';
-  if (goesBackwards(frames)) return 'backwards';
+  if (countBackwardSteps(frames) > 0) return 'backwards';
   return 'none';
 };

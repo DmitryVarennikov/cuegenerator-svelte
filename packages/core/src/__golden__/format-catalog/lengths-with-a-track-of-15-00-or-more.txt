@@ -1,0 +1,22 @@
+### lengths with a track of 15:00 or more
+tracklist:
+  | A - One 4:11
+  | B - Two 15:03
+  | C - Three 3:32
+diagnostics: {"timingWarning":"none","durationsConverted":true,"timingsSource":"tracklist"}
+cue:
+  | PERFORMER "Global Artist"
+  | TITLE "Album"
+  | FILE "album.mp3" MP3
+  |   TRACK 01 AUDIO
+  |     PERFORMER "A"
+  |     TITLE "One"
+  |     INDEX 01 00:00:00
+  |   TRACK 02 AUDIO
+  |     PERFORMER "B"
+  |     TITLE "Two"
+  |     INDEX 01 04:11:00
+  |   TRACK 03 AUDIO
+  |     PERFORMER "C"
+  |     TITLE "Three"
+  |     INDEX 01 19:14:00
