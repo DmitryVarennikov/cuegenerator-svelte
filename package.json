@@ -42,5 +42,15 @@
     "prettier": "^3.10.3",
     "simple-git-hooks": "^2.14.0",
     "typescript-eslint": "^8.76.0"
+  },
+  "overrides": {
+    "glob": "^14.0.9"
+  },
+  "allowScripts": {
+    "@firebase/util": false,
+    "fsevents": false,
+    "protobufjs": false,
+    "re2": false,
+    "simple-git-hooks": false
   }
 }
