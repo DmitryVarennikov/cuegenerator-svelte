@@ -215,6 +215,18 @@ describe('CueGenerator.createWithDiagnostics', () => {
         'backwards',
       ],
       [
+        'five start times past 15:00 with one typo',
+        '4:10 A\n8:20 B\n16:40 C\n2:15 D\n24:30 E',
+        ['04:10:00', '08:20:00', '16:40:00', '02:15:00', '24:30:00'],
+        'backwards',
+      ],
+      [
+        'start times past 15:00 of three discs of three tracks',
+        '3:00 A\n9:00 B\n16:00 C\n3:10 D\n9:20 E\n16:30 F\n2:50 G\n8:40 H\n15:20 I',
+        ['03:00:00', '09:00:00', '16:00:00', '03:10:00', '09:20:00', '16:30:00', '02:50:00', '08:40:00', '15:20:00'],
+        'backwards',
+      ],
+      [
         'a list where most values are 15:00 or more',
         'A 16:00\nB 3:00\nC 17:00\nD 4:00\nE 18:00',
         ['16:00:00', '03:00:00', '17:00:00', '04:00:00', '18:00:00'],

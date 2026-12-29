@@ -36,7 +36,10 @@ describe('looksLikeTrackLengths', () => {
         ['last', 'A 4:11\nB 3:32\nC 22:40'],
         ['over an hour', 'A 5:00\nB 1:04:10\nC 4:30'],
         ['exactly half of the times', 'A 4:00\nB 16:00\nC 3:00\nD 17:00'],
-        ['exactly a quarter of the steps go backwards', 'A 3:00\nB 4:00\nC 16:00\nD 5:00\nE 6:00'],
+        [
+          'just over a quarter of the steps go backwards',
+          'A 3:00\nB 4:00\nC 16:00\nD 3:10\nE 4:10\nF 5:10\nG 3:20\nH 4:20\nI 5:20\nJ 3:30\nK 4:30\nL 5:30',
+        ],
       ])('lengths: %s', (_, trackList) => {
         expect(looksLikeTrackLengths(tracks(trackList))).toBe(true);
       });
@@ -44,6 +47,7 @@ describe('looksLikeTrackLengths', () => {
       it.each([
         ['the list only goes forward', 'A 4:11\nB 1:00:00'],
         ['just over half of the times', 'A 16:00\nB 3:00\nC 17:00\nD 4:00\nE 18:00\nF 5:00\nG 19:00'],
+        ['exactly a quarter of the steps go backwards', 'A 3:00\nB 4:00\nC 16:00\nD 5:00\nE 6:00'],
         ['just under a quarter of the steps go backwards', 'A 3:00\nB 4:00\nC 15:00\nD 5:00\nE 6:00\nF 7:00'],
         ['start times with one typo', '0:30 A\n4:10 B\n8:20 C\n12:05 D\n16:40 E\n2:15 F\n24:30 G\n28:10 H'],
         [

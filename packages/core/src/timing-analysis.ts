@@ -6,8 +6,8 @@ const FRAMES_PER_SECOND = 75;
 const LONG_TRACK_SECONDS = 15 * 60;
 // the largest share of the times that may be long tracks
 const MAX_LONG_TRACK_SHARE = 0.5;
-// the smallest share of the steps between neighbouring tracks that must go backwards
-const MIN_BACKWARD_STEP_SHARE = 0.25;
+// the largest share of the steps between neighbouring tracks that may go backwards in start times; lengths have more
+const MAX_START_TIME_BACKWARD_STEP_SHARE = 0.25;
 
 // "mm:ss:ff" (minutes may go past 99) to frames
 const toFrames = (time: string): number => {
@@ -20,7 +20,7 @@ const countBackwardSteps = (frames: number[]) => frames.filter((value, i) => i >
 /**
  * Whether the times of a track list are track lengths rather than start times:
  * (a) every line has a time and the list goes backwards: at least once when all times are under 15:00; when some are
- *     15:00 or more, in at least a quarter of the steps between neighbouring tracks, and at most half of the times
+ *     15:00 or more, in more than a quarter of the steps between neighbouring tracks, and at most half of the times
  *     may be that long; or
  * (b) every line ends with a time in brackets: "Title (4:38)", "Title [4:38]".
  * Never for fewer than 2 tracks, and never when a time is 0:00: a track length is never 0:00
@@ -36,7 +36,8 @@ export const looksLikeTrackLengths = (tracks: ParsedTrackList): boolean => {
   if (longTracks === 0) return backwardSteps > 0;
 
   return (
-    longTracks / frames.length <= MAX_LONG_TRACK_SHARE && backwardSteps / (frames.length - 1) >= MIN_BACKWARD_STEP_SHARE
+    longTracks / frames.length <= MAX_LONG_TRACK_SHARE &&
+    backwardSteps / (frames.length - 1) > MAX_START_TIME_BACKWARD_STEP_SHARE
   );
 };
 
