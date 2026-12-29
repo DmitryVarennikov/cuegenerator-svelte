@@ -165,6 +165,21 @@ describe('CueGenerator.createWithDiagnostics', () => {
       });
     });
 
+    it.each([
+      ['first', 'A 15:00\nB 4:03\nC 3:32', ['00:00:00', '15:00:00', '19:03:00']],
+      ['in the middle', 'A 4:11\nB 15:03\nC 3:32', ['00:00:00', '04:11:00', '19:14:00']],
+      ['last', 'A 4:11\nB 3:32\nC 15:03', ['00:00:00', '04:11:00', '07:43:00']],
+      ['over an hour', 'A 5:00\nB 1:04:10\nC 4:30\nD 3:00', ['00:00:00', '05:00:00', '69:10:00', '73:40:00']],
+    ])('rule (a): lengths with a track of 15:00 or more, %s', (_, trackList, times) => {
+      const { cue, diagnostics } = generator.createWithDiagnostics(props(trackList));
+      expect(indexes(cue)).toStrictEqual(times);
+      expect(diagnostics).toStrictEqual({
+        timingWarning: 'none',
+        durationsConverted: true,
+        timingsSource: 'tracklist',
+      });
+    });
+
     it('rule (b): a bracketed time at the end of every line, even when increasing (C2.2)', () => {
       const { cue, diagnostics } = generator.createWithDiagnostics(props('Artist - A (4:38)\nB [5:10]\nC (6:00)'));
       expect(indexes(cue)).toStrictEqual(['00:00:00', '04:38:00', '09:48:00']);
@@ -188,9 +203,21 @@ describe('CueGenerator.createWithDiagnostics', () => {
         'partial',
       ],
       [
-        'a list with a value of 15:00 or more',
-        'A 4:11\nB 15:03\nC 3:32',
-        ['04:11:00', '15:03:00', '03:32:00'],
+        'start times past 15:00 with one typo',
+        '0:30 A\n4:10 B\n8:20 C\n12:05 D\n16:40 E\n2:15 F\n24:30 G',
+        ['00:30:00', '04:10:00', '08:20:00', '12:05:00', '16:40:00', '02:15:00', '24:30:00'],
+        'backwards',
+      ],
+      [
+        'start times past 15:00 that start over (multi-disc)',
+        '3:00 A\n9:00 B\n14:00 C\n19:00 D\n2:00 E\n8:00 F\n16:00 G',
+        ['03:00:00', '09:00:00', '14:00:00', '19:00:00', '02:00:00', '08:00:00', '16:00:00'],
+        'backwards',
+      ],
+      [
+        'a list where most values are 15:00 or more',
+        'A 16:00\nB 3:00\nC 17:00\nD 4:00\nE 18:00',
+        ['16:00:00', '03:00:00', '17:00:00', '04:00:00', '18:00:00'],
         'backwards',
       ],
       ['a single bracketed line', 'A (4:38)', ['04:38:00'], 'none'],
@@ -231,6 +258,7 @@ describe('CueGenerator.createWithDiagnostics', () => {
 
     it.each([
       ['lengths', 'A 4:11\nB 4:03\nC 3:32'],
+      ['lengths with a track of 15:00 or more', 'A 4:11\nB 15:03\nC 3:32'],
       ['bracketed lengths', 'A (4:11)\nB (4:03)\nC (3:32)'],
     ])('%s when the Timings box has entries', (_, trackList) => {
       const { cue, diagnostics } = generator.createWithDiagnostics(props(trackList, '00:00:00\n05:00:00\n09:00:00'));

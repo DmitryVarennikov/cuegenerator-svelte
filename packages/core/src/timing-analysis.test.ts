@@ -6,7 +6,7 @@ const parser = new Parser(new ParserHelper());
 const tracks = (trackList: string) => parser.parseTracks(trackList);
 
 describe('looksLikeTrackLengths', () => {
-  describe('rule (a): every line has a time, the first is not 0:00, it goes backwards, all under 15:00', () => {
+  describe('rule (a): every line has a time, none is 0:00, it goes backwards, often enough when some are 15:00 or more', () => {
     it('pasted lengths', () => {
       expect(looksLikeTrackLengths(tracks('A 4:11\nB 4:03\nC 3:32\nD 3:58'))).toBe(true);
     });
@@ -25,9 +25,38 @@ describe('looksLikeTrackLengths', () => {
     it('not when the list resets to 0:00 (multi-disc)', () => {
       expect(looksLikeTrackLengths(tracks('3:00 A\n6:00 B\n0:00 C\n4:00 D'))).toBe(false);
     });
-    it('not when a value is 15:00 or more', () => {
-      expect(looksLikeTrackLengths(tracks('A 15:00\nB 4:03'))).toBe(false);
-      expect(looksLikeTrackLengths(tracks('A 4:11\nB 1:00:00'))).toBe(false);
+    it('one drop is enough when all are under 15:00', () => {
+      expect(looksLikeTrackLengths(tracks('A 3:00\nB 4:00\nC 5:00\nD 6:00\nE 7:00\nF 14:59\nG 8:00'))).toBe(true);
+    });
+
+    describe('with a time of 15:00 or more', () => {
+      it.each([
+        ['first, exactly 15:00', 'A 15:00\nB 4:03'],
+        ['in the middle', 'A 4:11\nB 15:00\nC 3:32'],
+        ['last', 'A 4:11\nB 3:32\nC 22:40'],
+        ['over an hour', 'A 5:00\nB 1:04:10\nC 4:30'],
+        ['exactly half of the times', 'A 4:00\nB 16:00\nC 3:00\nD 17:00'],
+        ['exactly a quarter of the steps go backwards', 'A 3:00\nB 4:00\nC 16:00\nD 5:00\nE 6:00'],
+      ])('lengths: %s', (_, trackList) => {
+        expect(looksLikeTrackLengths(tracks(trackList))).toBe(true);
+      });
+
+      it.each([
+        ['the list only goes forward', 'A 4:11\nB 1:00:00'],
+        ['just over half of the times', 'A 16:00\nB 3:00\nC 17:00\nD 4:00\nE 18:00\nF 5:00\nG 19:00'],
+        ['just under a quarter of the steps go backwards', 'A 3:00\nB 4:00\nC 15:00\nD 5:00\nE 6:00\nF 7:00'],
+        ['start times with one typo', '0:30 A\n4:10 B\n8:20 C\n12:05 D\n16:40 E\n2:15 F\n24:30 G\n28:10 H'],
+        [
+          'start times that start over (multi-disc)',
+          '2:00 A\n6:00 B\n10:00 C\n14:00 D\n18:00 E\n22:00 F\n3:00 G\n7:00 H\n11:00 I\n15:00 J\n19:00 K',
+        ],
+        ['the first time is 0:00', '0:00 A\n15:00 B\n4:00 C'],
+        ['a later time is 0:00', '4:00 A\n15:00 B\n0:00 C\n3:00 D'],
+        ['a line has no time', 'A 4:11\nB 15:00\nC\nD 3:32'],
+        ['a single track', 'A 15:00'],
+      ])('not lengths: %s', (_, trackList) => {
+        expect(looksLikeTrackLengths(tracks(trackList))).toBe(false);
+      });
     });
   });
 
